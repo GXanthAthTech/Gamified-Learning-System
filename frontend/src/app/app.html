@@ -1,0 +1,33 @@
+<mat-toolbar color="primary" class="navbar">
+  <span>Gamified Learning Platform</span>
+
+  <span class="spacer"></span>
+
+  <button mat-button>Login</button>
+  <button mat-raised-button color="accent">Register</button>
+</mat-toolbar>
+
+<main class="page-container">
+  <mat-card class="hero-card">
+    <mat-card-header>
+      <mat-card-title>Learn through quizzes, progress, and rewards</mat-card-title>
+      <mat-card-subtitle>
+        A platform for interactive learning.
+      </mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content>
+      <p>
+        Students will be able to view lessons, complete quizzes, earn points,
+        and track their progress.
+      </p>
+    </mat-card-content>
+
+    <mat-card-actions>
+      <button mat-raised-button color="primary">Get Started</button>
+      <button mat-button>View Lessons</button>
+    </mat-card-actions>
+  </mat-card>
+</main>
+
+<router-outlet></router-outlet>
