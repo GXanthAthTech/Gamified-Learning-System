@@ -1,0 +1,60 @@
+export type LessonStatus = 'active' | 'archived';
+
+export interface LessonSummary {
+  id: number;
+  title: string;
+  description: string;
+  estimatedMinutes: number;
+  maxAttempts: number;
+  status: LessonStatus;
+  questionCount: number;
+  attemptsUsed: number;
+  attemptsRemaining: number;
+  bestScore: number | null;
+  totalPoints: number | null;
+  bestPercentage: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface QuizQuestion {
+  id?: number;
+  position?: number;
+  prompt: string;
+  options: string[];
+  correctAnswer: number;
+  points: number;
+  explanation?: string | null;
+}
+
+export interface Lesson extends LessonSummary {
+  questions: QuizQuestion[];
+}
+
+export interface LessonUpload {
+  title: string;
+  description: string;
+  estimatedMinutes: number;
+  maxAttempts: number;
+  questions: QuizQuestion[];
+}
+
+export interface LessonResult {
+  id: number;
+  attemptNumber: number;
+  score: number;
+  totalPoints: number;
+  percentage: number;
+  grade: string;
+  completedAt: string;
+  attemptsUsed: number;
+  attemptsRemaining: number;
+}
+
+export interface DashboardSummary {
+  totalLessons: number;
+  lessonsCompleted: number;
+  quizPoints: number;
+  availablePoints: number;
+  overallProgress: number;
+}

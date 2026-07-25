@@ -1,3 +1,17 @@
 import { Routes } from '@angular/router';
 
-export const routes: Routes = [];
+import { authGuard } from './guards/auth.guard';
+import { DashboardComponent } from './pages/dashboard/dashboard.component';
+import { HomeComponent } from './pages/home/home.component';
+import { LessonComponent } from './pages/lesson/lesson.component';
+import { MyLessonsComponent } from './pages/my-lessons/my-lessons.component';
+import { ProfileComponent } from './pages/profile/profile.component';
+
+export const routes: Routes = [
+  { path: '', component: HomeComponent },
+  { path: 'dashboard', component: DashboardComponent, canActivate: [authGuard] },
+  { path: 'my-lessons', component: MyLessonsComponent, canActivate: [authGuard] },
+  { path: 'profile', component: ProfileComponent, canActivate: [authGuard] },
+  { path: 'lessons/:id', component: LessonComponent, canActivate: [authGuard] },
+  { path: '**', redirectTo: '' }
+];

@@ -1,33 +1,21 @@
 <mat-toolbar color="primary" class="navbar">
-  <span>Gamified Learning Platform</span>
+  <button class="brand-button" type="button" (click)="goToDashboardFromBrand()">
+    Gamified Learning Platform
+  </button>
 
   <span class="spacer"></span>
 
-  <button mat-button>Login</button>
-  <button mat-raised-button color="accent">Register</button>
+  <ng-container *ngIf="isLoggedIn(); else guestActions">
+    <button mat-button routerLink="/dashboard" routerLinkActive="active-nav">Dashboard</button>
+    <button mat-button routerLink="/my-lessons" routerLinkActive="active-nav">My Lessons</button>
+    <button mat-button routerLink="/profile" routerLinkActive="active-nav">User Profile</button>
+    <button mat-button (click)="logout()">Logout</button>
+  </ng-container>
+
+  <ng-template #guestActions>
+    <button mat-button (click)="openLoginDialog()">Login</button>
+    <button mat-raised-button color="accent" (click)="openRegisterDialog()">Register</button>
+  </ng-template>
 </mat-toolbar>
-
-<main class="page-container">
-  <mat-card class="hero-card">
-    <mat-card-header>
-      <mat-card-title>Learn through quizzes, progress, and rewards</mat-card-title>
-      <mat-card-subtitle>
-        A platform for interactive learning.
-      </mat-card-subtitle>
-    </mat-card-header>
-
-    <mat-card-content>
-      <p>
-        Students will be able to view lessons, complete quizzes, earn points,
-        and track their progress.
-      </p>
-    </mat-card-content>
-
-    <mat-card-actions>
-      <button mat-raised-button color="primary">Get Started</button>
-      <button mat-button>View Lessons</button>
-    </mat-card-actions>
-  </mat-card>
-</main>
 
 <router-outlet></router-outlet>

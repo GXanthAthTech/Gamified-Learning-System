@@ -1,0 +1,29 @@
+{
+  "title": "Introduction to Fractions",
+  "description": "A short quiz covering the meaning of fractions and simple fraction comparisons.",
+  "estimatedMinutes": 10,
+  "maxAttempts": 3,
+  "questions": [
+    {
+      "prompt": "Which fraction represents one half?",
+      "options": ["1/2", "1/3", "2/3", "3/4"],
+      "correctAnswer": 0,
+      "points": 10,
+      "explanation": "One half is written as 1/2 because one of two equal parts is selected."
+    },
+    {
+      "prompt": "Which fraction is the largest?",
+      "options": ["1/4", "1/2", "1/3", "1/5"],
+      "correctAnswer": 1,
+      "points": 10,
+      "explanation": "For unit fractions, a smaller denominator represents a larger part."
+    },
+    {
+      "prompt": "What is 2/4 equivalent to?",
+      "options": ["1/2", "1/3", "2/3", "3/4"],
+      "correctAnswer": 0,
+      "points": 10,
+      "explanation": "Dividing the numerator and denominator of 2/4 by 2 gives 1/2."
+    }
+  ]
+}

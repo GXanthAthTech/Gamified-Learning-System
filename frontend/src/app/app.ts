@@ -1,21 +1,68 @@
-import { Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { CommonModule } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
-import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatToolbarModule } from '@angular/material/toolbar';
+
+import { AuthDialogComponent } from './components/auth-dialog/auth-dialog.component';
+import { AuthService } from './services/auth.service';
 
 @Component({
   selector: 'app-root',
   imports: [
+    CommonModule,
     RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
     MatToolbarModule,
     MatButtonModule,
-    MatCardModule
+    MatDialogModule
   ],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
 export class App {
   title = 'Gamified Learning Platform';
+
+  private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
+  private readonly authService = inject(AuthService);
+
+  isLoggedIn(): boolean {
+    return this.authService.isLoggedIn();
+  }
+
+  goToDashboardFromBrand(): void {
+    if (this.authService.isLoggedIn()) {
+      this.router.navigate(['/dashboard']);
+      return;
+    }
+
+    this.router.navigate(['/']);
+  }
+
+  openLoginDialog(): void {
+    this.dialog.open(AuthDialogComponent, {
+      data: { mode: 'login' },
+      width: '480px',
+      maxWidth: 'calc(100vw - 32px)',
+      panelClass: 'auth-dialog-panel'
+    });
+  }
+
+  openRegisterDialog(): void {
+    this.dialog.open(AuthDialogComponent, {
+      data: { mode: 'register' },
+      width: '480px',
+      maxWidth: 'calc(100vw - 32px)',
+      panelClass: 'auth-dialog-panel'
+    });
+  }
+
+  logout(): void {
+    this.authService.logout();
+    this.router.navigate(['/']);
+  }
 }

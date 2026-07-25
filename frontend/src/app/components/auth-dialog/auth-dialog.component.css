@@ -1,0 +1,98 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.dialog-shell {
+  width: 100%;
+  max-width: calc(100vw - 48px);
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog-shell.register-mode {
+  height: 500px;
+}
+
+.dialog-shell.login-mode {
+  height: 340px;
+}
+
+.dialog-content {
+  flex: 1 1 auto;
+  overflow: hidden;
+  max-height: none;
+  box-sizing: border-box;
+}
+
+.dialog-intro {
+  margin: 0 0 18px;
+  color: rgba(0, 0, 0, 0.7);
+  line-height: 1.45;
+}
+
+.form-grid {
+  display: grid;
+  gap: 14px;
+}
+
+.password-toggle {
+  width: 40px;
+  height: 40px;
+  margin-right: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(0, 0, 0, 0.58);
+}
+
+.password-toggle:hover {
+  color: rgba(0, 0, 0, 0.82);
+}
+
+.eye-icon {
+  width: 21px;
+  height: 21px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.eye-icon circle {
+  fill: currentColor;
+  stroke: none;
+}
+
+.password-field input[type='password']::-ms-reveal,
+.password-field input[type='password']::-ms-clear {
+  display: none;
+}
+
+.dialog-actions {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.error-message {
+  margin: 12px 0 0;
+  color: #c62828;
+  font-size: 0.95rem;
+}
+
+mat-form-field {
+  width: 100%;
+}
+
+h2[mat-dialog-title] {
+  margin-bottom: 6px;
+}
+
+::ng-deep .auth-dialog-panel .mat-mdc-dialog-surface {
+  overflow: hidden;
+  border-radius: 28px;
+}

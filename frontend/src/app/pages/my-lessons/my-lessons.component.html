@@ -1,0 +1,203 @@
+<main class="lessons-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">LESSON MANAGEMENT</p>
+      <h1>My Lessons</h1>
+      <p class="page-description">
+        Search, review and manage uploaded lessons from one workspace.
+      </p>
+    </div>
+
+    <a mat-stroked-button routerLink="/dashboard">Back to dashboard</a>
+  </header>
+
+  <p class="message success" *ngIf="successMessage()">{{ successMessage() }}</p>
+  <p class="message error" *ngIf="errorMessage()">{{ errorMessage() }}</p>
+
+  <section class="lesson-panel">
+    <div class="filter-bar" aria-label="Lesson filters">
+      <label class="search-field">
+        <span>Search lessons</span>
+        <input
+          type="search"
+          placeholder="Search by key, title or description"
+          [ngModel]="searchTerm()"
+          (ngModelChange)="updateSearch($event)"
+        />
+      </label>
+
+      <label>
+        <span>Availability</span>
+        <select
+          [ngModel]="archiveFilter()"
+          (ngModelChange)="updateArchiveFilter($event)"
+        >
+          <option value="active">Active lessons</option>
+          <option value="archived">Archived lessons</option>
+          <option value="all">All lessons</option>
+        </select>
+      </label>
+
+      <label>
+        <span>Progress</span>
+        <select
+          [ngModel]="progressFilter()"
+          (ngModelChange)="updateProgressFilter($event)"
+        >
+          <option value="all">All progress</option>
+          <option value="not-started">Not started</option>
+          <option value="in-progress">In progress</option>
+          <option value="completed">Attempted</option>
+        </select>
+      </label>
+
+      <label class="page-size-field">
+        <span>Rows</span>
+        <select [ngModel]="pageSize()" (ngModelChange)="updatePageSize($event)">
+          <option [ngValue]="5">5</option>
+          <option [ngValue]="10">10</option>
+          <option [ngValue]="20">20</option>
+        </select>
+      </label>
+    </div>
+
+    <p class="state-message" *ngIf="loading()">Loading lessons...</p>
+
+    <div class="table-wrap" *ngIf="!loading() && filteredLessons().length > 0">
+      <table class="lesson-table">
+        <thead>
+          <tr>
+            <th class="expand-column"><span class="visually-hidden">Expand</span></th>
+            <th>Key</th>
+            <th>Lesson</th>
+            <th>Questions</th>
+            <th>Duration</th>
+            <th>Attempts</th>
+            <th>Best result</th>
+            <th>Progress</th>
+            <th>Updated</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <ng-container *ngFor="let lesson of pagedLessons()">
+            <tr
+              class="ticket-row"
+              [class.expanded]="expandedLessonId() === lesson.id"
+              [class.archived]="lesson.status === 'archived'"
+              (click)="toggleExpanded(lesson.id)"
+              [attr.aria-expanded]="expandedLessonId() === lesson.id"
+              tabindex="0"
+              (keydown.enter)="toggleExpanded(lesson.id)"
+              (keydown.space)="$event.preventDefault(); toggleExpanded(lesson.id)"
+            >
+              <td class="expand-column">
+                <span class="chevron" aria-hidden="true">›</span>
+              </td>
+              <td><span class="ticket-key">{{ ticketKey(lesson) }}</span></td>
+              <td>
+                <strong class="lesson-title">{{ lesson.title }}</strong>
+                <span class="archived-label" *ngIf="lesson.status === 'archived'">Archived</span>
+              </td>
+              <td>{{ lesson.questionCount }}</td>
+              <td>{{ lesson.estimatedMinutes }} min</td>
+              <td>{{ lesson.attemptsUsed }} / {{ lesson.maxAttempts }}</td>
+              <td>
+                {{ lesson.bestPercentage === null ? '—' : (lesson.bestPercentage | number:'1.0-2') + '%' }}
+              </td>
+              <td><span class="progress-pill">{{ progressLabel(lesson) }}</span></td>
+              <td>{{ lesson.updatedAt | date:'dd MMM yyyy' }}</td>
+            </tr>
+
+            <tr class="expanded-row" *ngIf="expandedLessonId() === lesson.id">
+              <td colspan="9">
+                <article class="lesson-details-card">
+                  <div class="details-heading">
+                    <div>
+                      <p class="detail-key">{{ ticketKey(lesson) }}</p>
+                      <h2>{{ lesson.title }}</h2>
+                      <p class="description">
+                        {{ lesson.description || 'No lesson description provided.' }}
+                      </p>
+                    </div>
+                    <span class="attempt-limit">
+                      {{ lesson.maxAttempts }} attempt{{ lesson.maxAttempts === 1 ? '' : 's' }} allowed
+                    </span>
+                  </div>
+
+                  <dl class="lesson-details">
+                    <div><dt>Questions</dt><dd>{{ lesson.questionCount }}</dd></div>
+                    <div><dt>Duration</dt><dd>{{ lesson.estimatedMinutes }} minutes</dd></div>
+                    <div><dt>Attempts used</dt><dd>{{ lesson.attemptsUsed }} / {{ lesson.maxAttempts }}</dd></div>
+                    <div>
+                      <dt>Best result</dt>
+                      <dd>{{ lesson.bestPercentage === null ? 'Not attempted' : (lesson.bestPercentage | number:'1.0-2') + '%' }}</dd>
+                    </div>
+                    <div><dt>Created</dt><dd>{{ lesson.createdAt | date:'dd MMM yyyy' }}</dd></div>
+                    <div><dt>Last updated</dt><dd>{{ lesson.updatedAt | date:'dd MMM yyyy' }}</dd></div>
+                  </dl>
+
+                  <div class="card-actions" (click)="$event.stopPropagation()">
+                    <a mat-stroked-button [routerLink]="['/lessons', lesson.id]">Open lesson</a>
+
+                    <button
+                      mat-button
+                      type="button"
+                      *ngIf="lesson.status === 'active'"
+                      (click)="setStatus(lesson, 'archived')"
+                      [disabled]="busyLessonId() !== null"
+                    >
+                      Archive
+                    </button>
+
+                    <button
+                      mat-button
+                      type="button"
+                      *ngIf="lesson.status === 'archived'"
+                      (click)="setStatus(lesson, 'active')"
+                      [disabled]="busyLessonId() !== null"
+                    >
+                      Restore
+                    </button>
+
+                    <button
+                      mat-button
+                      class="delete-button"
+                      type="button"
+                      (click)="deleteLesson(lesson)"
+                      [disabled]="busyLessonId() !== null"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </article>
+              </td>
+            </tr>
+          </ng-container>
+        </tbody>
+      </table>
+    </div>
+
+    <section class="empty-state" *ngIf="!loading() && lessons().length === 0">
+      <h2>No lessons uploaded yet</h2>
+      <p>Use Add Lesson on the dashboard to upload your first quiz lesson.</p>
+      <a mat-flat-button routerLink="/dashboard">Go to dashboard</a>
+    </section>
+
+    <section class="empty-state compact" *ngIf="!loading() && lessons().length > 0 && filteredLessons().length === 0">
+      <h2>No matching lessons</h2>
+      <p>Try changing the search term or selected filters.</p>
+    </section>
+
+    <footer class="pagination" *ngIf="!loading() && filteredLessons().length > 0">
+      <span>
+        Showing {{ firstVisibleItem() }}–{{ lastVisibleItem() }} of {{ filteredLessons().length }} lessons
+      </span>
+      <div class="pagination-controls">
+        <button type="button" (click)="previousPage()" [disabled]="currentPage() === 1">Previous</button>
+        <span>Page {{ currentPage() }} of {{ totalPages() }}</span>
+        <button type="button" (click)="nextPage()" [disabled]="currentPage() === totalPages()">Next</button>
+      </div>
+    </footer>
+  </section>
+</main>

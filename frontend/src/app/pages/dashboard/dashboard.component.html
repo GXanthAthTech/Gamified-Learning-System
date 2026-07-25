@@ -1,0 +1,92 @@
+<main class="dashboard-page">
+  <section class="welcome-panel">
+    <div class="welcome-copy-block">
+      <p class="eyebrow">Dashboard</p>
+      <h1>Welcome{{ user?.displayName ? ', ' + user?.displayName : '' }}</h1>
+      <p class="welcome-copy">
+        Continue learning, manage lessons, and track progress from one central workspace.
+      </p>
+    </div>
+
+    <mat-card class="profile-summary">
+      <p class="profile-label">User Profile</p>
+      <strong>{{ user?.displayName || 'Learner' }}</strong>
+      <span>{{ user?.email || 'Signed in user' }}</span>
+    </mat-card>
+  </section>
+
+  <section class="dashboard-grid">
+    <aside class="lesson-sidebar" aria-label="Lesson dashboard navigation">
+      <input
+        #lessonFileInput
+        class="visually-hidden"
+        type="file"
+        accept="application/json,.json"
+        (change)="handleLessonFile($event)"
+      />
+      <button
+        mat-raised-button
+        color="primary"
+        class="add-lesson-button"
+        type="button"
+        [disabled]="uploading()"
+        (click)="openLessonPicker()"
+      >
+        {{ uploading() ? 'Uploading...' : 'Add Lesson' }}
+      </button>
+      <p *ngIf="uploadMessage()" class="upload-message success-message">{{ uploadMessage() }}</p>
+      <p *ngIf="uploadError()" class="upload-message error-message">{{ uploadError() }}</p>
+
+      <mat-card class="sidebar-card empty-card">
+        <h2>Favourite Lessons</h2>
+        <p>No favourite lessons yet.</p>
+      </mat-card>
+
+      <mat-card class="sidebar-card">
+        <h2>Recent Lessons</h2>
+        <p *ngIf="loadingLessons()" class="empty-text">Loading lessons...</p>
+        <p *ngIf="!loadingLessons() && lessons().length === 0" class="empty-text">
+          No recent lessons yet.
+        </p>
+        <ul *ngIf="lessons().length > 0" class="recent-lesson-list">
+          <li *ngFor="let lesson of lessons()">
+            <app-lesson-link [lessonId]="lesson.id" [name]="lesson.title" />
+            <small>
+              {{ lesson.estimatedMinutes }} min · {{ lesson.attemptsRemaining }}/{{ lesson.maxAttempts }} attempts left
+              <ng-container *ngIf="lesson.bestPercentage !== null"> · Best {{ lesson.bestPercentage }}%</ng-container>
+            </small>
+          </li>
+        </ul>
+      </mat-card>
+    </aside>
+
+    <section class="main-dashboard-content">
+      <mat-card class="content-card progress-card">
+        <div class="progress-copy">
+          <p class="card-label">Current progress</p>
+          <h2>Learning overview</h2>
+          <p>
+            Progress is calculated from lessons that have at least one saved quiz attempt.
+            Quiz points use the best saved score for each completed lesson.
+          </p>
+        </div>
+        <div class="progress-placeholder" [attr.aria-label]="'Overall learning progress is ' + summary().overallProgress + ' percent'">
+          <span>{{ summary().overallProgress }}%</span>
+          <small>Overall progress</small>
+        </div>
+      </mat-card>
+
+      <div class="summary-row">
+        <mat-card class="stat-card">
+          <span class="stat-value">{{ summary().lessonsCompleted }}</span>
+          <span class="stat-label">Lessons completed</span>
+        </mat-card>
+
+        <mat-card class="stat-card">
+          <span class="stat-value">{{ summary().quizPoints }}</span>
+          <span class="stat-label">Quiz points</span>
+        </mat-card>
+      </div>
+    </section>
+  </section>
+</main>

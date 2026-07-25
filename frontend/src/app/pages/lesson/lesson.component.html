@@ -1,0 +1,84 @@
+<main class="lesson-page">
+  <a routerLink="/dashboard" class="back-link">← Back to dashboard</a>
+
+  <p *ngIf="loading()" class="status-message">Loading lesson...</p>
+  <mat-card *ngIf="errorMessage()" class="status-card error-card">{{ errorMessage() }}</mat-card>
+
+  <ng-container *ngIf="lesson() as activeLesson">
+    <header class="lesson-header">
+      <div>
+        <p class="eyebrow">Quiz lesson</p>
+        <h1><app-lesson-name [name]="activeLesson.title" /></h1>
+        <p>{{ activeLesson.description }}</p>
+      </div>
+      <div class="lesson-meta">
+        <span>{{ activeLesson.questions.length }} questions</span>
+        <span>{{ activeLesson.estimatedMinutes }} minutes</span>
+        <span>{{ totalPoints() }} points</span>
+        <span>{{ activeLesson.attemptsRemaining }} of {{ activeLesson.maxAttempts }} attempts left</span>
+      </div>
+    </header>
+
+    <mat-card *ngIf="!submitted() && activeLesson.attemptsRemaining === 0" class="status-card">
+      <h2>No attempts remaining</h2>
+      <p>Your best result is {{ activeLesson.bestPercentage ?? 0 }}%.</p>
+    </mat-card>
+
+    <mat-card *ngIf="!submitted() && activeLesson.attemptsRemaining > 0 && currentQuestion() as question" class="question-card">
+      <div class="question-heading">
+        <span>Question {{ currentQuestionIndex() + 1 }} of {{ activeLesson.questions.length }}</span>
+        <strong>{{ question.points }} points</strong>
+      </div>
+      <h2>{{ question.prompt }}</h2>
+
+      <div class="option-list">
+        <button
+          *ngFor="let option of question.options; let optionIndex = index"
+          type="button"
+          class="option-button"
+          [class.selected]="selectedAnswers()[currentQuestionIndex()] === optionIndex"
+          (click)="selectAnswer(optionIndex)"
+        >
+          <span>{{ optionIndex + 1 }}</span>{{ option }}
+        </button>
+      </div>
+
+      <p *ngIf="currentQuestionIndex() === activeLesson.questions.length - 1 && !allQuestionsAnswered()" class="answer-reminder">
+        Answer every question before submitting.
+      </p>
+
+      <div class="lesson-controls">
+        <button mat-button type="button" (click)="previousQuestion()" [disabled]="currentQuestionIndex() === 0">Previous</button>
+        <button *ngIf="currentQuestionIndex() < activeLesson.questions.length - 1" mat-raised-button color="primary" type="button" (click)="nextQuestion()">Next question</button>
+        <button
+          *ngIf="currentQuestionIndex() === activeLesson.questions.length - 1"
+          mat-raised-button color="primary" type="button" (click)="submitLesson()"
+          [disabled]="!allQuestionsAnswered() || submitting()"
+        >
+          {{ submitting() ? 'Saving result...' : 'Submit lesson' }}
+        </button>
+      </div>
+    </mat-card>
+
+    <mat-card *ngIf="submitted() && result() as savedResult" class="results-card">
+      <p class="eyebrow">Lesson complete</p>
+      <div class="grade-summary">
+        <div><span>Grade</span><strong>{{ savedResult.grade }}</strong></div>
+        <div><span>Score</span><strong>{{ savedResult.score }} / {{ savedResult.totalPoints }}</strong></div>
+        <div><span>Percentage</span><strong>{{ savedResult.percentage }}%</strong></div>
+      </div>
+      <p>Attempt {{ savedResult.attemptNumber }} was saved. You have {{ savedResult.attemptsRemaining }} attempt(s) remaining.</p>
+
+      <div class="answer-review" *ngFor="let question of activeLesson.questions; let questionIndex = index">
+        <strong>{{ questionIndex + 1 }}. {{ question.prompt }}</strong>
+        <span [class.correct]="selectedAnswers()[questionIndex] === question.correctAnswer">
+          Your answer: {{ question.options[selectedAnswers()[questionIndex]] || 'Not answered' }}
+        </span>
+        <small *ngIf="question.explanation">{{ question.explanation }}</small>
+      </div>
+
+      <button *ngIf="savedResult.attemptsRemaining > 0" mat-raised-button color="primary" type="button" (click)="restartLesson()">Try again</button>
+      <a *ngIf="savedResult.attemptsRemaining === 0" routerLink="/dashboard" class="dashboard-link">Return to dashboard</a>
+    </mat-card>
+  </ng-container>
+</main>

@@ -1,0 +1,31 @@
+.lesson-page { min-height: calc(100vh - 64px); padding: 40px 24px 64px; background: #f5f7fb; color: #172033; }
+.lesson-page > * { max-width: 900px; margin-left: auto; margin-right: auto; }
+.back-link { display: block; margin-bottom: 24px; color: #2453cc; text-decoration: none; font-weight: 700; }
+.lesson-header { display: flex; justify-content: space-between; gap: 32px; margin-bottom: 24px; }
+.lesson-header h1 { margin: 0 0 12px; font-size: clamp(2rem, 5vw, 3rem); }
+.lesson-header p { margin: 0; color: #5b6678; line-height: 1.6; }
+.eyebrow { margin: 0 0 7px !important; color: #607087 !important; font-size: .82rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.lesson-meta { display: grid; gap: 8px; min-width: 150px; align-content: start; }
+.lesson-meta span { padding: 9px 12px; background: #eaf0ff; border-radius: 10px; color: #2453cc; font-weight: 700; }
+.question-card, .results-card, .status-card { padding: 32px; border-radius: 18px; box-shadow: 0 10px 28px rgba(21,32,52,.08); }
+.question-heading { display: flex; justify-content: space-between; color: #607087; }
+.question-card h2 { margin: 18px 0 24px; font-size: 1.5rem; }
+.option-list { display: grid; gap: 12px; }
+.option-button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 15px; border: 1px solid #ccd5e4; border-radius: 12px; background: white; color: #172033; text-align: left; font: inherit; cursor: pointer; }
+.option-button span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #eef2f8; font-weight: 800; }
+.option-button.selected { border-color: #2453cc; background: #edf2ff; }
+.lesson-controls { display: flex; justify-content: flex-end; gap: 12px; margin-top: 28px; }
+.answer-review { display: grid; gap: 6px; padding: 16px 0; border-top: 1px solid #e2e7ef; }
+.answer-review span { color: #b42318; }
+.answer-review span.correct { color: #18794e; }
+.answer-review small { color: #607087; }
+.error-card { color: #b42318; }
+.status-message { color: #607087; }
+@media (max-width: 700px) { .lesson-header { flex-direction: column; } .question-card, .results-card { padding: 22px; } }
+.answer-reminder { margin: 18px 0 0; color: #8a4b08; }
+.grade-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 20px 0; }
+.grade-summary div { display: grid; gap: 6px; padding: 16px; border-radius: 12px; background: #eef3ff; }
+.grade-summary span { color: #607087; font-size: .85rem; }
+.grade-summary strong { color: #2453cc; font-size: 1.5rem; }
+.dashboard-link { display: inline-block; margin-top: 16px; color: #2453cc; font-weight: 700; }
+@media (max-width: 700px) { .grade-summary { grid-template-columns: 1fr; } }

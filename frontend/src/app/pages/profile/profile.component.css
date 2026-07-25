@@ -1,0 +1,295 @@
+.profile-page {
+  min-height: calc(100vh - 64px);
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  background: #f6f8fc;
+  color: #111827;
+}
+
+.profile-sidebar {
+  padding: 34px 24px;
+  background: #ffffff;
+  border-right: 1px solid #e6eaf2;
+}
+
+.sidebar-user {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 32px;
+}
+
+.sidebar-user strong,
+.sidebar-user span {
+  display: block;
+}
+
+.sidebar-user strong {
+  overflow: hidden;
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-user span {
+  overflow: hidden;
+  color: #64748b;
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.small-avatar,
+.large-avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e8eef8;
+  color: #244b7a;
+  font-weight: 800;
+}
+
+.small-avatar {
+  width: 44px;
+  height: 44px;
+}
+
+.large-avatar {
+  width: 104px;
+  height: 104px;
+  font-size: 1.8rem;
+}
+
+.side-nav {
+  display: grid;
+  gap: 8px;
+}
+
+.side-nav-button {
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #334155;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.side-nav-button:hover,
+.side-nav-button.active {
+  background: #eaf2ff;
+  color: #0f5db8;
+}
+
+.side-nav-button.active {
+  box-shadow: inset 4px 0 0 #0f6cbd;
+}
+
+.profile-content {
+  max-width: 980px;
+  width: 100%;
+  padding: 52px 56px;
+}
+
+.profile-hero {
+  margin-bottom: 38px;
+}
+
+.profile-hero h1 {
+  margin: 0 0 28px;
+  color: #1f2937;
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+.hero-user-row {
+  display: flex;
+  gap: 28px;
+  align-items: center;
+}
+
+.hero-user-row h2,
+.hero-user-row p {
+  margin: 0;
+}
+
+.hero-user-row h2 {
+  font-size: 1.2rem;
+}
+
+.hero-user-row p {
+  margin-top: 6px;
+  color: #526176;
+}
+
+.track-section {
+  margin-bottom: 34px;
+}
+
+.track-section h2 {
+  margin: 0 0 14px;
+  font-size: 1.35rem;
+}
+
+.track-card-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.track-card,
+.content-card {
+  border: 1px solid #e4e9f2;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+}
+
+.track-card {
+  padding: 22px;
+}
+
+.track-card h3,
+.track-card p {
+  margin: 0;
+}
+
+.track-card h3 {
+  font-size: 1rem;
+}
+
+.track-card p {
+  margin-top: 8px;
+  color: #64748b;
+}
+
+.content-card {
+  padding: 28px;
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.content-card h2 {
+  margin: 0 0 22px;
+  font-size: 1.55rem;
+}
+
+.account-details {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.account-details div {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 18px;
+  padding: 14px 0;
+  border-bottom: 1px solid #edf1f7;
+}
+
+.account-details dt {
+  color: #64748b;
+  font-weight: 700;
+}
+
+.account-details dd {
+  margin: 0;
+  color: #111827;
+}
+
+.danger-zone {
+  margin-top: 28px;
+  padding: 20px;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  background: #fff7f7;
+}
+
+.danger-zone h3 {
+  margin: 0 0 8px;
+}
+
+.danger-zone p {
+  max-width: 620px;
+  margin: 0 0 16px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+.error-message {
+  margin: 12px 0 0;
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.empty-state {
+  margin: 0;
+  color: #64748b;
+}
+
+.simple-list {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.simple-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  padding: 16px;
+  border: 1px solid #e5eaf2;
+  border-radius: 12px;
+  background: #fbfdff;
+}
+
+.simple-list strong,
+.simple-list span {
+  display: block;
+}
+
+.simple-list span {
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 900px) {
+  .profile-page {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-sidebar {
+    border-right: 0;
+    border-bottom: 1px solid #e6eaf2;
+  }
+
+  .profile-content {
+    padding: 34px 22px;
+  }
+
+  .track-card-row,
+  .account-details div {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-user-row {
+    align-items: flex-start;
+  }
+}

@@ -1,0 +1,137 @@
+import bcrypt from 'bcryptjs';
+import { pool } from './db';
+
+async function columnExists(columnName: string): Promise<boolean> {
+  const result = await pool.query(
+    `
+      SELECT 1
+      FROM information_schema.columns
+      WHERE table_name = 'users'
+        AND column_name = $1;
+    `,
+    [columnName]
+  );
+
+  return result.rows.length > 0;
+}
+
+export async function initDb(): Promise<void> {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY,
+      display_name VARCHAR(100) NOT NULL,
+      email VARCHAR(255) NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      accepted_eula BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS lessons (
+      id SERIAL PRIMARY KEY,
+      owner_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title VARCHAR(160) NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      estimated_minutes INTEGER NOT NULL CHECK (estimated_minutes > 0),
+      max_attempts INTEGER NOT NULL DEFAULT 1 CHECK (max_attempts > 0),
+      status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'archived')),
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS lesson_questions (
+      id SERIAL PRIMARY KEY,
+      lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL CHECK (position >= 0),
+      prompt TEXT NOT NULL,
+      correct_answer_index INTEGER NOT NULL CHECK (correct_answer_index >= 0),
+      points INTEGER NOT NULL DEFAULT 1 CHECK (points > 0),
+      explanation TEXT,
+      UNIQUE (lesson_id, position)
+    );
+
+    CREATE TABLE IF NOT EXISTS question_options (
+      id SERIAL PRIMARY KEY,
+      question_id INTEGER NOT NULL REFERENCES lesson_questions(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL CHECK (position >= 0),
+      option_text TEXT NOT NULL,
+      UNIQUE (question_id, position)
+    );
+
+    CREATE TABLE IF NOT EXISTS lesson_attempts (
+      id SERIAL PRIMARY KEY,
+      lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      attempt_number INTEGER NOT NULL CHECK (attempt_number > 0),
+      answers JSONB NOT NULL,
+      score INTEGER NOT NULL CHECK (score >= 0),
+      total_points INTEGER NOT NULL CHECK (total_points > 0),
+      percentage NUMERIC(5,2) NOT NULL CHECK (percentage >= 0 AND percentage <= 100),
+      grade VARCHAR(20) NOT NULL,
+      completed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (lesson_id, user_id, attempt_number)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_lesson_attempts_user ON lesson_attempts(user_id);
+    CREATE INDEX IF NOT EXISTS idx_lesson_attempts_lesson_user ON lesson_attempts(lesson_id, user_id);
+  `);
+
+  await pool.query(`
+    ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS accepted_eula BOOLEAN NOT NULL DEFAULT FALSE;
+  `);
+
+  await pool.query(`
+    ALTER TABLE lessons
+    ADD COLUMN IF NOT EXISTS max_attempts INTEGER NOT NULL DEFAULT 1;
+
+    ALTER TABLE lessons
+    ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'active';
+
+    ALTER TABLE lessons
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+  `);
+
+  await pool.query(`
+    ALTER TABLE lessons DROP CONSTRAINT IF EXISTS lessons_status_check;
+    UPDATE lessons SET status = 'active' WHERE status IN ('draft', 'published');
+    ALTER TABLE lessons ALTER COLUMN status SET DEFAULT 'active';
+    ALTER TABLE lessons
+      ADD CONSTRAINT lessons_status_check CHECK (status IN ('active', 'archived'));
+  `);
+
+  const hasPasswordHashColumn = await columnExists('password_hash');
+
+  if (!hasPasswordHashColumn) {
+    await pool.query(`ALTER TABLE users ADD COLUMN password_hash TEXT;`);
+  }
+
+  const hasLegacyPasswordColumn = await columnExists('password');
+
+  if (hasLegacyPasswordColumn) {
+    const legacyUsers = await pool.query(`
+      SELECT id, password
+      FROM users
+      WHERE password_hash IS NULL
+        AND password IS NOT NULL;
+    `);
+
+    for (const user of legacyUsers.rows) {
+      const passwordHash = await bcrypt.hash(user.password, 12);
+      await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [passwordHash, user.id]);
+    }
+
+    await pool.query(`ALTER TABLE users DROP COLUMN password;`);
+  }
+
+  const missingHashes = await pool.query(`
+    SELECT COUNT(*)::int AS count
+    FROM users
+    WHERE password_hash IS NULL;
+  `);
+
+  if (missingHashes.rows[0].count === 0) {
+    await pool.query(`ALTER TABLE users ALTER COLUMN password_hash SET NOT NULL;`);
+  }
+}
