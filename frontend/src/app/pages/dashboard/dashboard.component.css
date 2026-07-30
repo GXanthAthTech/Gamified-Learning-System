@@ -229,3 +229,51 @@ h1 {
 .recent-lesson-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #e6eaf0; }
 .recent-lesson-list li:last-child { padding-bottom: 0; border-bottom: 0; }
 .recent-lesson-list small { flex: 0 0 auto; color: #667085; }
+
+
+.streak-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 4px;
+  font-size: 2rem;
+  font-weight: 800;
+  color: #d65a11;
+}
+
+.profile-summary small {
+  display: block;
+  margin-top: 8px;
+  color: #7a8495;
+}
+
+.progression-row {
+  grid-template-columns: 1.35fr repeat(2, minmax(0, 1fr));
+}
+
+.level-card small {
+  color: #667085;
+}
+
+.xp-track {
+  width: 100%;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e4e9f3;
+}
+
+.xp-track span {
+  display: block;
+  min-width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: #2453cc;
+  transition: width 180ms ease;
+}
+
+@media (max-width: 850px) {
+  .progression-row {
+    grid-template-columns: 1fr;
+  }
+}

@@ -54,6 +54,29 @@ function gradeFor(percentage: number): string {
   return 'F';
 }
 
+
+function levelFromExperience(experiencePoints: number): number {
+  return Math.floor((Math.sqrt(8 * experiencePoints + 1) - 1) / 2);
+}
+
+function experienceForLevel(level: number): number {
+  return (level * (level + 1)) / 2;
+}
+
+function progressionFromExperience(experiencePoints: number) {
+  const level = levelFromExperience(experiencePoints);
+  const levelStartExperience = experienceForLevel(level);
+  const nextLevelExperience = experienceForLevel(level + 1);
+
+  return {
+    experiencePoints,
+    level,
+    experienceIntoLevel: experiencePoints - levelStartExperience,
+    experienceToNextLevel: nextLevelExperience - experiencePoints,
+    experienceRequiredForNextLevel: level + 1
+  };
+}
+
 router.use(authenticate);
 
 router.get('/dashboard-summary', async (req: AuthenticatedRequest, res: Response) => {
@@ -71,12 +94,31 @@ router.get('/dashboard-summary', async (req: AuthenticatedRequest, res: Response
          (SELECT COUNT(*)::int FROM owned_lessons) AS total_lessons,
          (SELECT COUNT(*)::int FROM best_attempts) AS lessons_completed,
          COALESCE((SELECT SUM(score)::int FROM best_attempts), 0) AS quiz_points,
-         COALESCE((SELECT SUM(total_points)::int FROM best_attempts), 0) AS available_points`,
+         COALESCE((SELECT SUM(total_points)::int FROM best_attempts), 0) AS available_points,
+         u.experience_points,
+         CASE
+           WHEN u.last_lesson_date IS NULL OR u.last_lesson_date < CURRENT_DATE - 1 THEN 0
+           ELSE u.current_streak
+         END AS current_streak,
+         u.longest_streak,
+         (SELECT COUNT(*)::int FROM user_achievements ua WHERE ua.user_id = u.id) AS achievement_count
+       FROM users u
+       WHERE u.id = $1`,
       [req.user!.id]
     );
     const row = result.rows[0];
     const overallProgress = row.total_lessons > 0 ? Math.round((row.lessons_completed / row.total_lessons) * 100) : 0;
-    return res.json({ summary: { totalLessons: row.total_lessons, lessonsCompleted: row.lessons_completed, quizPoints: row.quiz_points, availablePoints: row.available_points, overallProgress } });
+    return res.json({ summary: {
+      totalLessons: row.total_lessons,
+      lessonsCompleted: row.lessons_completed,
+      quizPoints: row.quiz_points,
+      availablePoints: row.available_points,
+      overallProgress,
+      ...progressionFromExperience(row.experience_points),
+      currentStreak: row.current_streak,
+      longestStreak: row.longest_streak,
+      achievementCount: row.achievement_count
+    } });
   } catch (error) {
     console.error('Dashboard summary error:', error);
     return res.status(500).json({ message: 'Dashboard progress could not be loaded.' });
@@ -245,12 +287,72 @@ router.post('/:id/attempts', async (req: AuthenticatedRequest, res: Response) =>
        VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8)
        RETURNING id, attempt_number, score, total_points, percentage::float, grade, completed_at`,
       [lessonId, req.user!.id, attemptNumber, JSON.stringify(input.answers), score, totalPoints, percentage, grade]);
+
+    const userProgressResult = await client.query(
+      `SELECT experience_points, current_streak, longest_streak, last_lesson_date
+       FROM users WHERE id = $1 FOR UPDATE`,
+      [req.user!.id]
+    );
+    const userProgress = userProgressResult.rows[0];
+    const today = new Date().toISOString().slice(0, 10);
+    const lastLessonDate = userProgress.last_lesson_date
+      ? new Date(userProgress.last_lesson_date).toISOString().slice(0, 10)
+      : null;
+    const yesterday = new Date();
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    const yesterdayString = yesterday.toISOString().slice(0, 10);
+
+    let currentStreak = userProgress.current_streak;
+    if (lastLessonDate !== today) {
+      currentStreak = lastLessonDate === yesterdayString ? currentStreak + 1 : 1;
+    }
+    const longestStreak = Math.max(userProgress.longest_streak, currentStreak);
+
+    let experienceAwarded = 0;
+    if (percentage >= 40) {
+      const xpAward = await client.query(
+        `INSERT INTO lesson_experience_awards (user_id, lesson_id, experience_points)
+         VALUES ($1, $2, 1)
+         ON CONFLICT (user_id, lesson_id) DO NOTHING
+         RETURNING experience_points`,
+        [req.user!.id, lessonId]
+      );
+      experienceAwarded = xpAward.rows[0]?.experience_points ?? 0;
+    }
+
+    const newExperiencePoints = userProgress.experience_points + experienceAwarded;
+    await client.query(
+      `UPDATE users
+       SET experience_points = $1, current_streak = $2, longest_streak = $3, last_lesson_date = CURRENT_DATE
+       WHERE id = $4`,
+      [newExperiencePoints, currentStreak, longestStreak, req.user!.id]
+    );
+
+    const achievementCodes = ['FIRST_LESSON'];
+    if (percentage >= 40) achievementCodes.push('FIRST_PASS');
+    if (currentStreak >= 3) achievementCodes.push('STREAK_3');
+    if (levelFromExperience(newExperiencePoints) >= 5) achievementCodes.push('LEVEL_5');
+
+    const awardedAchievements = await client.query(
+      `INSERT INTO user_achievements (user_id, achievement_id)
+       SELECT $1, id FROM achievements WHERE code = ANY($2::text[])
+       ON CONFLICT (user_id, achievement_id) DO NOTHING
+       RETURNING achievement_id`,
+      [req.user!.id, achievementCodes]
+    );
+
     await client.query('COMMIT');
     const row = saved.rows[0];
     return res.status(201).json({ message: 'Lesson result saved.', result: {
       id: row.id, attemptNumber: row.attempt_number, score: row.score, totalPoints: row.total_points,
       percentage: row.percentage, grade: row.grade, completedAt: row.completed_at,
-      attemptsUsed: attemptNumber, attemptsRemaining: maxAttempts - attemptNumber
+      attemptsUsed: attemptNumber, attemptsRemaining: maxAttempts - attemptNumber,
+      passed: percentage >= 40,
+      experienceAwarded,
+      progression: progressionFromExperience(newExperiencePoints),
+      currentStreak,
+      longestStreak,
+      achievementsAwarded: awardedAchievements.rowCount ?? 0
     }});
   } catch (error) {
     await client.query('ROLLBACK');

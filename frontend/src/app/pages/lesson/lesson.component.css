@@ -29,3 +29,8 @@
 .grade-summary strong { color: #2453cc; font-size: 1.5rem; }
 .dashboard-link { display: inline-block; margin-top: 16px; color: #2453cc; font-weight: 700; }
 @media (max-width: 700px) { .grade-summary { grid-template-columns: 1fr; } }
+
+.reward-message {
+  font-weight: 700;
+  color: #2453cc;
+}

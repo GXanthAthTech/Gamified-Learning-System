@@ -68,6 +68,12 @@
         <div><span>Percentage</span><strong>{{ savedResult.percentage }}%</strong></div>
       </div>
       <p>Attempt {{ savedResult.attemptNumber }} was saved. You have {{ savedResult.attemptsRemaining }} attempt(s) remaining.</p>
+      <p class="reward-message" *ngIf="savedResult.experienceAwarded > 0">
+        +{{ savedResult.experienceAwarded }} XP earned · Level {{ savedResult.progression.level }} · {{ savedResult.currentStreak }} day streak
+      </p>
+      <p class="reward-message" *ngIf="savedResult.passed && savedResult.experienceAwarded === 0">
+        Passed. XP for this lesson was already earned on an earlier attempt.
+      </p>
 
       <div class="answer-review" *ngFor="let question of activeLesson.questions; let questionIndex = index">
         <strong>{{ questionIndex + 1 }}. {{ question.prompt }}</strong>

@@ -39,6 +39,14 @@ export interface LessonUpload {
   questions: QuizQuestion[];
 }
 
+export interface Progression {
+  experiencePoints: number;
+  level: number;
+  experienceIntoLevel: number;
+  experienceToNextLevel: number;
+  experienceRequiredForNextLevel: number;
+}
+
 export interface LessonResult {
   id: number;
   attemptNumber: number;
@@ -49,6 +57,12 @@ export interface LessonResult {
   completedAt: string;
   attemptsUsed: number;
   attemptsRemaining: number;
+  passed: boolean;
+  experienceAwarded: number;
+  progression: Progression;
+  currentStreak: number;
+  longestStreak: number;
+  achievementsAwarded: number;
 }
 
 export interface DashboardSummary {
@@ -57,4 +71,12 @@ export interface DashboardSummary {
   quizPoints: number;
   availablePoints: number;
   overallProgress: number;
+  experiencePoints: number;
+  level: number;
+  experienceIntoLevel: number;
+  experienceToNextLevel: number;
+  experienceRequiredForNextLevel: number;
+  currentStreak: number;
+  longestStreak: number;
+  achievementCount: number;
 }

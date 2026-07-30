@@ -9,9 +9,10 @@
     </div>
 
     <mat-card class="profile-summary">
-      <p class="profile-label">User Profile</p>
-      <strong>{{ user?.displayName || 'Learner' }}</strong>
-      <span>{{ user?.email || 'Signed in user' }}</span>
+      <p class="profile-label">Daily streak</p>
+      <div class="streak-value"><span aria-hidden="true">🔥</span> {{ summary().currentStreak }}</div>
+      <span>{{ summary().currentStreak === 1 ? 'day' : 'days' }} in a row</span>
+      <small>Longest streak: {{ summary().longestStreak }} days</small>
     </mat-card>
   </section>
 
@@ -76,7 +77,19 @@
         </div>
       </mat-card>
 
-      <div class="summary-row">
+      <div class="summary-row progression-row">
+        <mat-card class="stat-card level-card">
+          <span class="stat-value">Level {{ summary().level }}</span>
+          <span class="stat-label">{{ summary().experiencePoints }} total XP</span>
+          <div class="xp-track" role="progressbar"
+               [attr.aria-valuenow]="summary().experienceIntoLevel"
+               aria-valuemin="0"
+               [attr.aria-valuemax]="summary().experienceRequiredForNextLevel">
+            <span [style.width.%]="(summary().experienceIntoLevel / summary().experienceRequiredForNextLevel) * 100"></span>
+          </div>
+          <small>{{ summary().experienceToNextLevel }} XP to level {{ summary().level + 1 }}</small>
+        </mat-card>
+
         <mat-card class="stat-card">
           <span class="stat-value">{{ summary().lessonsCompleted }}</span>
           <span class="stat-label">Lessons completed</span>

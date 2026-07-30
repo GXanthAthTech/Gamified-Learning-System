@@ -27,7 +27,15 @@ export class DashboardComponent {
     lessonsCompleted: 0,
     quizPoints: 0,
     availablePoints: 0,
-    overallProgress: 0
+    overallProgress: 0,
+    experiencePoints: 0,
+    level: 0,
+    experienceIntoLevel: 0,
+    experienceToNextLevel: 1,
+    experienceRequiredForNextLevel: 1,
+    currentStreak: 0,
+    longestStreak: 0,
+    achievementCount: 0
   });
   readonly loadingLessons = signal(true);
   readonly uploadMessage = signal('');

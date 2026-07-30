@@ -23,6 +23,10 @@ export async function initDb(): Promise<void> {
       email VARCHAR(255) NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       accepted_eula BOOLEAN NOT NULL DEFAULT FALSE,
+      experience_points INTEGER NOT NULL DEFAULT 0 CHECK (experience_points >= 0),
+      current_streak INTEGER NOT NULL DEFAULT 0 CHECK (current_streak >= 0),
+      longest_streak INTEGER NOT NULL DEFAULT 0 CHECK (longest_streak >= 0),
+      last_lesson_date DATE,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
   `);
@@ -75,11 +79,56 @@ export async function initDb(): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS idx_lesson_attempts_user ON lesson_attempts(user_id);
     CREATE INDEX IF NOT EXISTS idx_lesson_attempts_lesson_user ON lesson_attempts(lesson_id, user_id);
+
+    CREATE TABLE IF NOT EXISTS achievements (
+      id SERIAL PRIMARY KEY,
+      code VARCHAR(80) NOT NULL UNIQUE,
+      name VARCHAR(120) NOT NULL,
+      description TEXT NOT NULL,
+      badge_key VARCHAR(120) NOT NULL UNIQUE,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS user_achievements (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      achievement_id INTEGER NOT NULL REFERENCES achievements(id) ON DELETE CASCADE,
+      awarded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, achievement_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS lesson_experience_awards (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+      experience_points INTEGER NOT NULL DEFAULT 1 CHECK (experience_points > 0),
+      awarded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, lesson_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_achievements_user ON user_achievements(user_id);
+
   `);
 
   await pool.query(`
     ALTER TABLE users
     ADD COLUMN IF NOT EXISTS accepted_eula BOOLEAN NOT NULL DEFAULT FALSE;
+  `);
+
+
+  await pool.query(`
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS experience_points INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS current_streak INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS longest_streak INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS last_lesson_date DATE;
+  `);
+
+  await pool.query(`
+    INSERT INTO achievements (code, name, description, badge_key)
+    VALUES
+      ('FIRST_LESSON', 'First Steps', 'Complete your first lesson.', 'first-steps'),
+      ('FIRST_PASS', 'Pass Mark', 'Pass a lesson for the first time.', 'pass-mark'),
+      ('STREAK_3', 'Three Day Streak', 'Complete a lesson on three consecutive days.', 'streak-3'),
+      ('LEVEL_5', 'Level Five', 'Reach level 5.', 'level-5')
+    ON CONFLICT (code) DO NOTHING;
   `);
 
   await pool.query(`
