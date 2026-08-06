@@ -1,0 +1,32 @@
+{
+  "title": "Quick Addition Challenge",
+  "description": "A very short quiz testing basic addition skills.",
+  "estimatedMinutes": 2,
+  "maxAttempts": 3,
+  "questions": [
+    {
+      "prompt": "What is 7 + 8?",
+      "options": [
+        "13",
+        "14",
+        "15",
+        "16"
+      ],
+      "correctAnswer": 2,
+      "points": 10,
+      "explanation": "7 plus 8 equals 15."
+    },
+    {
+      "prompt": "What is 24 + 16?",
+      "options": [
+        "30",
+        "38",
+        "40",
+        "42"
+      ],
+      "correctAnswer": 2,
+      "points": 10,
+      "explanation": "24 plus 16 equals 40."
+    }
+  ]
+}

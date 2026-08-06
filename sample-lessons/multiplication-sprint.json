@@ -1,0 +1,20 @@
+{
+  "title": "Multiplication Sprint",
+  "description": "A quick multiplication quiz designed to be completed in under two minutes.",
+  "estimatedMinutes": 2,
+  "maxAttempts": 3,
+  "questions": [
+    {
+      "prompt": "What is 6 × 7?",
+      "options": [
+        "36",
+        "40",
+        "42",
+        "48"
+      ],
+      "correctAnswer": 2,
+      "points": 10,
+      "explanation": "6 multiplied by 7 equals 42."
+    }
+  ]
+}

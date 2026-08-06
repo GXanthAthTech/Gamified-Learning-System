@@ -1,0 +1,32 @@
+{
+  "title": "Simple Equations",
+  "description": "A short quiz covering basic one-step equations.",
+  "estimatedMinutes": 3,
+  "maxAttempts": 3,
+  "questions": [
+    {
+      "prompt": "Solve: x + 5 = 12",
+      "options": [
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
+      "correctAnswer": 2,
+      "points": 10,
+      "explanation": "Subtracting 5 from both sides gives x = 7."
+    },
+    {
+      "prompt": "Solve: 3x = 18",
+      "options": [
+        "3",
+        "6",
+        "9",
+        "15"
+      ],
+      "correctAnswer": 1,
+      "points": 10,
+      "explanation": "Dividing both sides by 3 gives x = 6."
+    }
+  ]
+}

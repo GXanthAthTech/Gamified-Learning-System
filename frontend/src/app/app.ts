@@ -28,7 +28,7 @@ export class App {
 
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
-  private readonly authService = inject(AuthService);
+  readonly authService = inject(AuthService);
 
   isLoggedIn(): boolean {
     return this.authService.isLoggedIn();

@@ -1,0 +1,26 @@
+import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { StudentRecord } from '../../models/teacher.model';
+import { ProfileService } from '../../services/profile.service';
+import { TeacherService } from '../../services/teacher.service';
+
+@Component({ selector: 'app-leaderboard', standalone: true, imports: [CommonModule, RouterLink], templateUrl: './leaderboard.component.html', styleUrl: './leaderboard.component.css' })
+export class LeaderboardComponent implements OnInit {
+  private readonly teacherService = inject(TeacherService);
+  readonly profileService = inject(ProfileService);
+  readonly students = signal<StudentRecord[]>([]);
+  readonly loading = signal(true);
+  readonly message = signal('');
+  readonly metric = signal<'level' | 'streak' | 'points'>('level');
+  ngOnInit(): void { this.load('level'); }
+  load(metric: 'level' | 'streak' | 'points'): void {
+    this.metric.set(metric); this.loading.set(true); this.message.set('');
+    this.teacherService.getLeaderboard(metric).subscribe({
+      next: r => { this.students.set(r.students); this.loading.set(false); },
+      error: e => { this.message.set(e.error?.message || 'Leaderboard could not be loaded.'); this.loading.set(false); }
+    });
+  }
+  value(student: StudentRecord): number { return this.metric() === 'level' ? student.level : this.metric() === 'points' ? student.totalXp : student.currentStreak; }
+  label(): string { return this.metric() === 'level' ? 'Level' : this.metric() === 'points' ? 'XP' : 'Day streak'; }
+}

@@ -18,6 +18,7 @@ export interface AuthUser {
   id: number;
   displayName: string;
   email: string;
+  accountType: 'student' | 'teacher';
 }
 
 export interface AuthResponse {
@@ -59,6 +60,10 @@ export class AuthService {
         Authorization: `Bearer ${this.getToken() || ''}`
       })
     });
+  }
+
+  isTeacher(): boolean {
+    return this.currentUserSignal()?.accountType === 'teacher';
   }
 
   isLoggedIn(): boolean {

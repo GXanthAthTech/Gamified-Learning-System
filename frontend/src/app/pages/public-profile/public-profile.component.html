@@ -1,34 +1,13 @@
 <main class="public-profile-page">
   <a routerLink="/profile" class="back-link">← Back to my profile</a>
-  <p class="status" *ngIf="isLoading">Loading profile...</p>
-  <p class="status error" *ngIf="message">{{ message }}</p>
-
-  <article class="profile-card" *ngIf="profile as userProfile">
-    <div class="avatar-frame" [ngClass]="'border-' + userProfile.avatarBorder">
-      <img [src]="profileService.avatarUrl(userProfile.avatarKey)" [alt]="userProfile.displayName + ' avatar'">
-    </div>
-    <div class="identity">
-      <p class="eyebrow">Public learner profile</p>
-      <h1>{{ userProfile.displayName }}</h1>
-      <p class="friend-code">Friend code <strong>{{ userProfile.friendCode }}</strong></p>
-    </div>
-
-    <section class="stats">
-      <div><strong>{{ userProfile.level }}</strong><span>Level</span></div>
-      <div><strong>{{ userProfile.totalXp  }}</strong><span>XP</span></div>
-      <div><strong>{{ userProfile.currentStreak }}</strong><span>Day streak</span></div>
-      <div><strong>{{ userProfile.longestStreak }}</strong><span>Best streak</span></div>
-    </section>
-
-    <section class="badges">
-      <h2>Badges</h2>
-      <p *ngIf="userProfile.badges.length === 0">No badges earned yet.</p>
-      <div class="badge-grid" *ngIf="userProfile.badges.length > 0">
-        <article *ngFor="let badge of userProfile.badges">
-          <div class="badge-icon">★</div>
-          <div><strong>{{ badge.name }}</strong><p>{{ badge.description }}</p></div>
-        </article>
-      </div>
-    </section>
+  <p class="status" *ngIf="isLoading()">Loading profile...</p><p class="status error" *ngIf="message()">{{ message() }}</p>
+  <article class="profile-card" *ngIf="profile() as userProfile">
+    <header class="profile-header"><div class="avatar-frame" [ngClass]="'border-' + userProfile.avatarBorder"><img [src]="profileService.avatarUrl(userProfile.avatarKey)" [alt]="userProfile.displayName + ' avatar'"></div><div class="identity"><p class="eyebrow">Public {{ userProfile.accountType }} profile</p><h1>{{ userProfile.displayName }}</h1><p class="friend-code">Friend code <strong>{{ userProfile.friendCode }}</strong></p></div></header>
+    <nav class="profile-tabs" *ngIf="viewerIsTeacher() && userProfile.accountType === 'student'"><button [class.active]="activeTab()==='profile'" (click)="activeTab.set('profile')">Profile</button><button [class.active]="activeTab()==='lessons'" (click)="showLessons()">Lessons</button></nav>
+    <ng-container *ngIf="activeTab()==='profile'">
+      <section class="stats"><div><strong>{{ userProfile.level }}</strong><span>Level</span></div><div><strong>{{ userProfile.totalXp }}</strong><span>XP</span></div><div><strong>{{ userProfile.currentStreak }}</strong><span>Day streak</span></div><div><strong>{{ userProfile.longestStreak }}</strong><span>Best streak</span></div></section>
+      <section class="badges"><h2>Badges</h2><p *ngIf="userProfile.badges.length === 0">No badges earned yet.</p><div class="badge-grid" *ngIf="userProfile.badges.length > 0"><article *ngFor="let badge of userProfile.badges"><div class="badge-icon">★</div><div><strong>{{ badge.name }}</strong><p>{{ badge.description }}</p></div></article></div></section>
+    </ng-container>
+    <section class="lesson-management" *ngIf="activeTab()==='lessons' && viewerIsTeacher()"><div class="lesson-heading"><div><h2>Student lessons</h2><p>Add or remove lessons you created.</p></div></div><p *ngIf="lessonsLoading()">Loading lessons...</p><p class="status" *ngIf="lessonMessage()">{{lessonMessage()}}</p><div class="lesson-list"><article *ngFor="let lesson of lessons()"><div><h3>{{lesson.title}}</h3><p>{{lesson.description || 'No description.'}}</p><span>{{lesson.estimatedMinutes}} minutes</span></div><button [class.remove]="lesson.assigned" (click)="toggleLesson(lesson)">{{lesson.assigned ? 'Remove lesson' : 'Add lesson'}}</button></article><p *ngIf="!lessonsLoading() && lessons().length===0">You do not have any active lessons to assign.</p></div></section>
   </article>
 </main>

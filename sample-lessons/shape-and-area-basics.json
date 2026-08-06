@@ -1,0 +1,32 @@
+{
+  "title": "Shape and Area Basics",
+  "description": "A quick quiz on simple shape and area calculations.",
+  "estimatedMinutes": 3,
+  "maxAttempts": 3,
+  "questions": [
+    {
+      "prompt": "What is the area of a rectangle that is 5 cm long and 3 cm wide?",
+      "options": [
+        "8 cm²",
+        "10 cm²",
+        "15 cm²",
+        "16 cm²"
+      ],
+      "correctAnswer": 2,
+      "points": 10,
+      "explanation": "The area of a rectangle is length multiplied by width: 5 × 3 = 15 cm²."
+    },
+    {
+      "prompt": "How many sides does a hexagon have?",
+      "options": [
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
+      "correctAnswer": 1,
+      "points": 10,
+      "explanation": "A hexagon has six sides."
+    }
+  ]
+}
