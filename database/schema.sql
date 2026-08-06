@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS users (
   current_streak INTEGER NOT NULL DEFAULT 0 CHECK (current_streak >= 0),
   longest_streak INTEGER NOT NULL DEFAULT 0 CHECK (longest_streak >= 0),
   last_lesson_date DATE,
+  friend_code BIGINT UNIQUE,
+  avatar_key VARCHAR(40) NOT NULL DEFAULT 'avatar-1',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -55,6 +57,8 @@ CREATE TABLE IF NOT EXISTS lesson_attempts (
   completed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE (lesson_id, user_id, attempt_number)
 );
+
+CREATE SEQUENCE IF NOT EXISTS friend_code_sequence START WITH 10000000 MINVALUE 10000000 MAXVALUE 19999999;
 
 CREATE INDEX IF NOT EXISTS idx_lesson_attempts_user ON lesson_attempts(user_id);
 CREATE INDEX IF NOT EXISTS idx_lesson_attempts_lesson_user ON lesson_attempts(lesson_id, user_id);

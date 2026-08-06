@@ -81,3 +81,7 @@ After updating an existing installation, restart the backend. `initDb` automatic
 ## My Lessons management
 
 Authenticated users can open **My Lessons** from the top navigation bar. Lessons are shown in a filterable, paginated ticket-style list. Selecting a row expands its full details and management actions. Lessons can be opened, archived, restored, or deleted. The backend database initialization automatically converts older draft and published records into active lessons.
+
+## Public profiles and friend codes
+
+Each user receives a unique eight-digit PC friend code beginning at `10000000`. The profile area includes four starter avatars, level-based bronze/silver/gold/diamond avatar borders, streak and level statistics, earned badges, and friend-code profile lookup. Public profile responses deliberately exclude email and private account information.

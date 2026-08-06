@@ -1,0 +1,34 @@
+<main class="public-profile-page">
+  <a routerLink="/profile" class="back-link">← Back to my profile</a>
+  <p class="status" *ngIf="isLoading">Loading profile...</p>
+  <p class="status error" *ngIf="message">{{ message }}</p>
+
+  <article class="profile-card" *ngIf="profile as userProfile">
+    <div class="avatar-frame" [ngClass]="'border-' + userProfile.avatarBorder">
+      <img [src]="profileService.avatarUrl(userProfile.avatarKey)" [alt]="userProfile.displayName + ' avatar'">
+    </div>
+    <div class="identity">
+      <p class="eyebrow">Public learner profile</p>
+      <h1>{{ userProfile.displayName }}</h1>
+      <p class="friend-code">Friend code <strong>{{ userProfile.friendCode }}</strong></p>
+    </div>
+
+    <section class="stats">
+      <div><strong>{{ userProfile.level }}</strong><span>Level</span></div>
+      <div><strong>{{ userProfile.totalXp  }}</strong><span>XP</span></div>
+      <div><strong>{{ userProfile.currentStreak }}</strong><span>Day streak</span></div>
+      <div><strong>{{ userProfile.longestStreak }}</strong><span>Best streak</span></div>
+    </section>
+
+    <section class="badges">
+      <h2>Badges</h2>
+      <p *ngIf="userProfile.badges.length === 0">No badges earned yet.</p>
+      <div class="badge-grid" *ngIf="userProfile.badges.length > 0">
+        <article *ngFor="let badge of userProfile.badges">
+          <div class="badge-icon">★</div>
+          <div><strong>{{ badge.name }}</strong><p>{{ badge.description }}</p></div>
+        </article>
+      </div>
+    </section>
+  </article>
+</main>

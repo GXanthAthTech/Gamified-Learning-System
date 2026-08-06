@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import express from 'express';
 import authRoutes from './routes/authRoutes';
 import lessonRoutes from './routes/lessonRoutes';
+import profileRoutes from './routes/profileRoutes';
 import { initDb } from './initDb';
 import { pool } from './db';
 
@@ -21,6 +22,7 @@ app.use(express.json());
 
 app.use('/api/auth', authRoutes);
 app.use('/api/lessons', lessonRoutes);
+app.use('/api/profiles', profileRoutes);
 
 app.get('/health', async (_req, res) => {
   try {

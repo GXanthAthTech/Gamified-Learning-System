@@ -27,6 +27,9 @@ export async function initDb(): Promise<void> {
       current_streak INTEGER NOT NULL DEFAULT 0 CHECK (current_streak >= 0),
       longest_streak INTEGER NOT NULL DEFAULT 0 CHECK (longest_streak >= 0),
       last_lesson_date DATE,
+      friend_code BIGINT UNIQUE,
+      avatar_key VARCHAR(40) NOT NULL DEFAULT 'avatar-1',
+      account_type VARCHAR(20) NOT NULL DEFAULT 'student' CHECK (account_type IN ('student', 'teacher')),
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
   `);
@@ -119,6 +122,41 @@ export async function initDb(): Promise<void> {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS current_streak INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS longest_streak INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS last_lesson_date DATE;
+  `);
+
+  await pool.query(`
+    CREATE SEQUENCE IF NOT EXISTS friend_code_sequence
+      START WITH 10000000 MINVALUE 10000000 MAXVALUE 19999999;
+
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS friend_code BIGINT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_key VARCHAR(40) NOT NULL DEFAULT 'avatar-1';
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS account_type VARCHAR(20) NOT NULL DEFAULT 'student';
+
+    UPDATE users
+    SET friend_code = nextval('friend_code_sequence')
+    WHERE friend_code IS NULL;
+
+    SELECT setval(
+      'friend_code_sequence',
+      COALESCE((SELECT MAX(friend_code) FROM users), 10000000),
+      EXISTS (SELECT 1 FROM users WHERE friend_code IS NOT NULL)
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_friend_code ON users(friend_code);
+    ALTER TABLE users ALTER COLUMN friend_code SET DEFAULT nextval('friend_code_sequence');
+    ALTER TABLE users ALTER COLUMN friend_code SET NOT NULL;
+  `);
+
+  await pool.query(`
+    UPDATE users
+    SET account_type = 'student'
+    WHERE account_type NOT IN ('student', 'teacher') OR account_type IS NULL;
+
+    ALTER TABLE users DROP CONSTRAINT IF EXISTS users_account_type_check;
+    ALTER TABLE users ALTER COLUMN account_type SET DEFAULT 'student';
+    ALTER TABLE users ALTER COLUMN account_type SET NOT NULL;
+    ALTER TABLE users
+      ADD CONSTRAINT users_account_type_check CHECK (account_type IN ('student', 'teacher'));
   `);
 
   await pool.query(`
