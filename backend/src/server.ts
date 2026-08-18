@@ -4,7 +4,6 @@ import express from 'express';
 import authRoutes from './routes/authRoutes';
 import lessonRoutes from './routes/lessonRoutes';
 import profileRoutes from './routes/profileRoutes';
-import teacherRoutes from './routes/teacherRoutes';
 import { initDb } from './initDb';
 import { pool } from './db';
 
@@ -24,7 +23,6 @@ app.use(express.json());
 app.use('/api/auth', authRoutes);
 app.use('/api/lessons', lessonRoutes);
 app.use('/api/profiles', profileRoutes);
-app.use('/api/teacher', teacherRoutes);
 
 app.get('/health', async (_req, res) => {
   try {

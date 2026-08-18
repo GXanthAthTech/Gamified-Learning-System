@@ -30,7 +30,6 @@ function mapProfile(row: any, achievements: any[]) {
     accountType: row.account_type,
     level,
     experiencePoints,
-    totalXp: experiencePoints,
     currentStreak,
     longestStreak: Number(row.longest_streak || 0),
     avatarBorder: borderForLevel(level),
@@ -106,11 +105,8 @@ router.get('/:friendCode', async (req: AuthenticatedRequest, res: Response) => {
     const userResult = await pool.query('SELECT id FROM users WHERE friend_code = $1', [friendCode]);
     if (userResult.rows.length === 0) return res.status(404).json({ message: 'No user was found with that friend code.' });
 
-    const [profile, viewerResult] = await Promise.all([
-      loadProfile(userResult.rows[0].id),
-      pool.query('SELECT account_type FROM users WHERE id = $1', [req.user!.id])
-    ]);
-    return res.json({ profile, viewerAccountType: viewerResult.rows[0]?.account_type || 'student' });
+    const profile = await loadProfile(userResult.rows[0].id);
+    return res.json({ profile });
   } catch (error) {
     console.error('Public profile load error:', error);
     return res.status(500).json({ message: 'Public profile could not be loaded.' });

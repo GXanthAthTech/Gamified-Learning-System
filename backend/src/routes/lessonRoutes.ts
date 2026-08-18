@@ -83,7 +83,7 @@ router.get('/dashboard-summary', async (req: AuthenticatedRequest, res: Response
   try {
     const result = await pool.query(
       `WITH owned_lessons AS (
-         SELECT l.id FROM lessons l LEFT JOIN student_lesson_assignments sla ON sla.lesson_id = l.id AND sla.student_user_id = $1 WHERE (l.owner_user_id = $1 OR sla.student_user_id = $1) AND l.status = 'active'
+         SELECT id FROM lessons WHERE owner_user_id = $1 AND status = 'active'
        ), best_attempts AS (
          SELECT DISTINCT ON (lesson_id) lesson_id, score, total_points, percentage, grade
          FROM lesson_attempts
@@ -136,8 +136,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
               MAX(a.percentage)::float AS best_percentage
        FROM lessons l
        LEFT JOIN lesson_attempts a ON a.lesson_id = l.id AND a.user_id = $1
-       LEFT JOIN student_lesson_assignments sla ON sla.lesson_id = l.id AND sla.student_user_id = $1
-       WHERE l.owner_user_id = $1 OR sla.student_user_id = $1
+       WHERE l.owner_user_id = $1
        GROUP BY l.id
        ORDER BY l.created_at DESC, l.id DESC`,
       [req.user!.id]
@@ -167,8 +166,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
               MAX(a.percentage)::float AS best_percentage
        FROM lessons l
        LEFT JOIN lesson_attempts a ON a.lesson_id = l.id AND a.user_id = $2
-       LEFT JOIN student_lesson_assignments sla ON sla.lesson_id = l.id AND sla.student_user_id = $2
-       WHERE l.id = $1 AND (l.owner_user_id = $2 OR sla.student_user_id = $2)
+       WHERE l.id = $1 AND l.owner_user_id = $2
        GROUP BY l.id`, [lessonId, req.user!.id]);
     if (lessonResult.rows.length === 0) return res.status(404).json({ message: 'Lesson not found.' });
     const questionsResult = await pool.query(
@@ -267,7 +265,7 @@ router.post('/:id/attempts', async (req: AuthenticatedRequest, res: Response) =>
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const lessonResult = await client.query('SELECT l.id, l.max_attempts FROM lessons l LEFT JOIN student_lesson_assignments sla ON sla.lesson_id = l.id AND sla.student_user_id = $2 WHERE l.id = $1 AND (l.owner_user_id = $2 OR sla.student_user_id = $2) FOR UPDATE OF l', [lessonId, req.user!.id]);
+    const lessonResult = await client.query('SELECT id, max_attempts FROM lessons WHERE id = $1 AND owner_user_id = $2 FOR UPDATE', [lessonId, req.user!.id]);
     if (lessonResult.rows.length === 0) { await client.query('ROLLBACK'); return res.status(404).json({ message: 'Lesson not found.' }); }
     const questionsResult = await client.query('SELECT position, correct_answer_index, points FROM lesson_questions WHERE lesson_id = $1 ORDER BY position', [lessonId]);
     if (input.answers.length !== questionsResult.rows.length) { await client.query('ROLLBACK'); return res.status(400).json({ message: 'Please answer every question before submitting.' }); }

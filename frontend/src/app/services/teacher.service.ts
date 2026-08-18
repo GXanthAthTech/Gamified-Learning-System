@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AssignableLesson, StudentRecord } from '../models/teacher.model';
+import { AssignableLesson, StudentRecord, StudentTrackingData } from '../models/teacher.model';
 
 @Injectable({ providedIn: 'root' })
 export class TeacherService {
@@ -21,6 +21,10 @@ export class TeacherService {
       .set('sort', filters.sort)
       .set('direction', filters.direction);
     return this.http.get<{ students: StudentRecord[] }>(`${this.baseUrl}/students`, { headers: this.headers(), params });
+  }
+
+  getStudentTracking(friendCode: string): Observable<{ tracking: StudentTrackingData }> {
+    return this.http.get<{ tracking: StudentTrackingData }>(`${this.baseUrl}/students/${friendCode}/tracking`, { headers: this.headers() });
   }
 
   getStudentLessons(friendCode: string): Observable<{ lessons: AssignableLesson[] }> {

@@ -95,6 +95,143 @@ router.get('/leaderboard', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+
+
+router.get('/students/:friendCode/tracking', async (req: AuthenticatedRequest, res: Response) => {
+  if (!(await requireTeacher(req, res))) return;
+
+  try {
+    const studentResult = await pool.query(
+      `SELECT id, display_name, friend_code, experience_points, current_streak,
+              longest_streak, last_lesson_date
+       FROM users
+       WHERE friend_code = $1 AND account_type = 'student'`,
+      [req.params.friendCode]
+    );
+
+    if (!studentResult.rows.length) {
+      return res.status(404).json({ message: 'Student not found.' });
+    }
+
+    const student = studentResult.rows[0];
+    const studentId = Number(student.id);
+
+    const summaryResult = await pool.query(
+      `WITH assigned AS (
+         SELECT DISTINCT lesson_id
+         FROM student_lesson_assignments
+         WHERE student_user_id = $1
+       ), attempts AS (
+         SELECT * FROM lesson_attempts WHERE user_id = $1
+       ), attempted_lessons AS (
+         SELECT DISTINCT lesson_id FROM attempts
+       ), passed_lessons AS (
+         SELECT DISTINCT lesson_id FROM attempts WHERE percentage >= 40
+       )
+       SELECT
+         (SELECT COUNT(*)::int FROM assigned) AS assigned_lessons,
+         (SELECT COUNT(*)::int FROM attempted_lessons) AS attempted_lessons,
+         (SELECT COUNT(*)::int FROM passed_lessons) AS completed_lessons,
+         (SELECT COUNT(*)::int FROM attempts) AS total_attempts,
+         COALESCE((SELECT ROUND(AVG(percentage), 1)::float FROM attempts), 0) AS average_score,
+         COALESCE((SELECT ROUND(100.0 * COUNT(*) FILTER (WHERE percentage >= 40) / NULLIF(COUNT(*), 0), 1)::float FROM attempts), 0) AS pass_rate,
+         (SELECT MAX(completed_at) FROM attempts) AS last_activity`,
+      [studentId]
+    );
+
+    const lessonsResult = await pool.query(
+      `WITH relevant_lessons AS (
+         SELECT l.id, l.title, l.max_attempts,
+                CASE WHEN sla.student_user_id IS NOT NULL THEN TRUE ELSE FALSE END AS assigned
+         FROM lessons l
+         LEFT JOIN student_lesson_assignments sla
+           ON sla.lesson_id = l.id AND sla.student_user_id = $1
+         WHERE sla.student_user_id = $1
+            OR EXISTS (SELECT 1 FROM lesson_attempts la WHERE la.lesson_id = l.id AND la.user_id = $1)
+       )
+       SELECT rl.id, rl.title, rl.max_attempts, rl.assigned,
+              COUNT(la.id)::int AS attempts,
+              MAX(la.percentage)::float AS best_percentage,
+              ROUND(AVG(la.percentage), 1)::float AS average_percentage,
+              MAX(la.score)::int AS best_score,
+              MAX(la.total_points)::int AS total_points,
+              BOOL_OR(la.percentage >= 40) AS passed,
+              MAX(la.completed_at) AS last_attempt_at
+       FROM relevant_lessons rl
+       LEFT JOIN lesson_attempts la ON la.lesson_id = rl.id AND la.user_id = $1
+       GROUP BY rl.id, rl.title, rl.max_attempts, rl.assigned
+       ORDER BY MAX(la.completed_at) DESC NULLS LAST, rl.title ASC`,
+      [studentId]
+    );
+
+    const attemptsResult = await pool.query(
+      `SELECT la.id, la.lesson_id, l.title AS lesson_title, la.attempt_number,
+              la.score, la.total_points, la.percentage::float, la.grade,
+              la.completed_at
+       FROM lesson_attempts la
+       JOIN lessons l ON l.id = la.lesson_id
+       WHERE la.user_id = $1
+       ORDER BY la.completed_at DESC, la.id DESC`,
+      [studentId]
+    );
+
+    const summary = summaryResult.rows[0];
+    const totalXp = Number(student.experience_points || 0);
+    const currentStreak = !student.last_lesson_date || new Date(student.last_lesson_date) < new Date(new Date().setHours(0, 0, 0, 0) - 86400000)
+      ? 0
+      : Number(student.current_streak || 0);
+
+    return res.json({
+      tracking: {
+        student: {
+          displayName: student.display_name,
+          friendCode: String(student.friend_code),
+          level: levelFromExperience(totalXp),
+          totalXp,
+          currentStreak,
+          longestStreak: Number(student.longest_streak || 0)
+        },
+        summary: {
+          assignedLessons: Number(summary.assigned_lessons || 0),
+          attemptedLessons: Number(summary.attempted_lessons || 0),
+          completedLessons: Number(summary.completed_lessons || 0),
+          totalAttempts: Number(summary.total_attempts || 0),
+          averageScore: Number(summary.average_score || 0),
+          passRate: Number(summary.pass_rate || 0),
+          lastActivity: summary.last_activity
+        },
+        lessons: lessonsResult.rows.map((row: any) => ({
+          id: Number(row.id),
+          title: row.title,
+          assigned: Boolean(row.assigned),
+          maxAttempts: Number(row.max_attempts),
+          attempts: Number(row.attempts || 0),
+          bestPercentage: row.best_percentage == null ? null : Number(row.best_percentage),
+          averagePercentage: row.average_percentage == null ? null : Number(row.average_percentage),
+          bestScore: row.best_score == null ? null : Number(row.best_score),
+          totalPoints: row.total_points == null ? null : Number(row.total_points),
+          passed: Boolean(row.passed),
+          lastAttemptAt: row.last_attempt_at
+        })),
+        attempts: attemptsResult.rows.map((row: any) => ({
+          id: Number(row.id),
+          lessonId: Number(row.lesson_id),
+          lessonTitle: row.lesson_title,
+          attemptNumber: Number(row.attempt_number),
+          score: Number(row.score),
+          totalPoints: Number(row.total_points),
+          percentage: Number(row.percentage),
+          grade: row.grade,
+          completedAt: row.completed_at
+        }))
+      }
+    });
+  } catch (error) {
+    console.error('Student tracking error:', error);
+    return res.status(500).json({ message: 'Student tracking data could not be loaded.' });
+  }
+});
+
 router.get('/students/:friendCode/lessons', async (req: AuthenticatedRequest, res: Response) => {
   if (!(await requireTeacher(req, res))) return;
   try {

@@ -109,19 +109,6 @@ export async function initDb(): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS idx_user_achievements_user ON user_achievements(user_id);
 
-    CREATE TABLE IF NOT EXISTS student_lesson_assignments (
-      student_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
-      assigned_by_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      assigned_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      PRIMARY KEY (student_user_id, lesson_id)
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_student_lesson_assignments_student
-      ON student_lesson_assignments(student_user_id);
-    CREATE INDEX IF NOT EXISTS idx_student_lesson_assignments_teacher
-      ON student_lesson_assignments(assigned_by_user_id);
-
   `);
 
   await pool.query(`

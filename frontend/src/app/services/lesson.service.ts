@@ -13,7 +13,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class LessonService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:3000/api/lessons';
+  private readonly baseUrl = '/api/lessons';
 
   listLessons(): Observable<{ lessons: LessonSummary[] }> {
     return this.http.get<{ lessons: LessonSummary[] }>(this.baseUrl, {

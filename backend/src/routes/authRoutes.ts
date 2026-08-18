@@ -32,12 +32,11 @@ function authenticate(req: AuthenticatedRequest, res: Response, next: NextFuncti
 }
 
 
-function toPublicUser(row: { id: number; display_name: string; email: string; account_type: 'student' | 'teacher' }) {
+function toPublicUser(row: { id: number; display_name: string; email: string }) {
   return {
     id: row.id,
     displayName: row.display_name,
-    email: row.email,
-    accountType: row.account_type
+    email: row.email
   };
 }
 
@@ -79,7 +78,7 @@ router.post('/register', async (req, res) => {
       `
         INSERT INTO users (display_name, email, password_hash, accepted_eula)
         VALUES ($1, $2, $3, $4)
-        RETURNING id, display_name, email, account_type;
+        RETURNING id, display_name, email;
       `,
       [cleanDisplayName, cleanEmail, passwordHash, true]
     );
@@ -108,7 +107,7 @@ router.post('/login', async (req, res) => {
     }
 
     const result = await pool.query(
-      'SELECT id, display_name, email, password_hash, account_type FROM users WHERE email = $1',
+      'SELECT id, display_name, email, password_hash FROM users WHERE email = $1',
       [cleanEmail]
     );
 

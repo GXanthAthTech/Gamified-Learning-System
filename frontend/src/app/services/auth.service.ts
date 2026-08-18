@@ -18,7 +18,6 @@ export interface AuthUser {
   id: number;
   displayName: string;
   email: string;
-  accountType: 'student' | 'teacher';
 }
 
 export interface AuthResponse {
@@ -31,7 +30,7 @@ export interface AuthResponse {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:3000/api/auth';
+  private readonly baseUrl = '/api/auth';
   private readonly currentUserSignal = signal<AuthUser | null>(this.readStoredUser());
 
   readonly currentUser = computed(() => this.currentUserSignal());
@@ -60,10 +59,6 @@ export class AuthService {
         Authorization: `Bearer ${this.getToken() || ''}`
       })
     });
-  }
-
-  isTeacher(): boolean {
-    return this.currentUserSignal()?.accountType === 'teacher';
   }
 
   isLoggedIn(): boolean {

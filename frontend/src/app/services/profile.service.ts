@@ -6,13 +6,13 @@ import { PublicProfile } from '../models/profile.model';
 @Injectable({ providedIn: 'root' })
 export class ProfileService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:3000/api/profiles';
+  private readonly baseUrl = '/api/profiles';
 
-  getMyProfile(): Observable<{ profile: PublicProfile; viewerAccountType?: 'student' | 'teacher' }> {
+  getMyProfile(): Observable<{ profile: PublicProfile }> {
     return this.http.get<{ profile: PublicProfile }>(`${this.baseUrl}/me`, { headers: this.authHeaders() });
   }
 
-  getPublicProfile(friendCode: string): Observable<{ profile: PublicProfile; viewerAccountType?: 'student' | 'teacher' }> {
+  getPublicProfile(friendCode: string): Observable<{ profile: PublicProfile }> {
     return this.http.get<{ profile: PublicProfile }>(`${this.baseUrl}/${friendCode}`, { headers: this.authHeaders() });
   }
 
