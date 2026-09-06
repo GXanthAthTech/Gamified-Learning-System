@@ -19,6 +19,7 @@ export interface AuthUser {
   id: number;
   displayName: string;
   email: string;
+  role?: string;
 }
 
 export interface AuthResponse {
@@ -64,6 +65,10 @@ export class AuthService {
 
   isLoggedIn(): boolean {
     return Boolean(this.getToken() && this.currentUserSignal());
+  }
+
+  isTeacher(): boolean {
+    return this.currentUserSignal()?.role === 'teacher';
   }
 
   getStoredUser(): AuthUser | null {
