@@ -1,6 +1,7 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
 import {
   DashboardSummary,
   Lesson,
@@ -13,7 +14,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class LessonService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = '/api/lessons';
+  private readonly baseUrl = `${environment.apiUrl}/api/lessons`;
 
   listLessons(): Observable<{ lessons: LessonSummary[] }> {
     return this.http.get<{ lessons: LessonSummary[] }>(this.baseUrl, {

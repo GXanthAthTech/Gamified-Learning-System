@@ -1,12 +1,13 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
 import { PublicProfile } from '../models/profile.model';
 
 @Injectable({ providedIn: 'root' })
 export class ProfileService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = '/api/profiles';
+  private readonly baseUrl = `${environment.apiUrl}/api/profiles`;
 
   getMyProfile(): Observable<{ profile: PublicProfile }> {
     return this.http.get<{ profile: PublicProfile }>(`${this.baseUrl}/me`, { headers: this.authHeaders() });
