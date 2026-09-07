@@ -32,11 +32,12 @@ function authenticate(req: AuthenticatedRequest, res: Response, next: NextFuncti
 }
 
 
-function toPublicUser(row: { id: number; display_name: string; email: string }) {
+function toPublicUser(row: { id: number; display_name: string; email: string; account_type?: string }) {
   return {
     id: row.id,
     displayName: row.display_name,
-    email: row.email
+    email: row.email,
+    role: row.account_type || 'student'
   };
 }
 
@@ -107,7 +108,7 @@ router.post('/login', async (req, res) => {
     }
 
     const result = await pool.query(
-      'SELECT id, display_name, email, password_hash FROM users WHERE email = $1',
+      'SELECT id, display_name, email, password_hash, account_type FROM users WHERE email = $1',
       [cleanEmail]
     );
 

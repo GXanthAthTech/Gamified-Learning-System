@@ -34,6 +34,10 @@ export class App {
     return this.authService.isLoggedIn();
   }
 
+  isTeacher(): boolean {
+    return this.authService.isTeacher();
+  }
+
   goToDashboardFromBrand(): void {
     if (this.authService.isLoggedIn()) {
       this.router.navigate(['/dashboard']);

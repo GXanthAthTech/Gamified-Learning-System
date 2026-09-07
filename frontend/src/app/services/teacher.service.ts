@@ -2,11 +2,12 @@ import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { AssignableLesson, StudentRecord, StudentTrackingData } from '../models/teacher.model';
+import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class TeacherService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:3000/api/teacher';
+  private readonly baseUrl = `${environment.apiUrl}/api/teacher`;
 
   getLeaderboard(metric: 'level' | 'streak' | 'points'): Observable<{ students: StudentRecord[] }> {
     return this.http.get<{ students: StudentRecord[] }>(`${this.baseUrl}/leaderboard`, {
