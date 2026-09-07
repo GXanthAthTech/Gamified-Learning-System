@@ -7,13 +7,14 @@
   <ng-container *ngIf="lesson() as activeLesson">
     <header class="lesson-header">
       <div>
-        <p class="eyebrow">Quiz lesson</p>
+        <p class="eyebrow">{{ activeLesson.lessonType === 'guided' ? 'Learn + quiz lesson' : (activeLesson.timeLimitMinutes ? 'Timed quiz' : 'Quiz lesson') }}</p>
         <h1><app-lesson-name [name]="activeLesson.title" /></h1>
         <p>{{ activeLesson.description }}</p>
       </div>
       <div class="lesson-meta">
         <span>{{ activeLesson.questions.length }} questions</span>
-        <span>{{ activeLesson.estimatedMinutes }} minutes</span>
+        <span>{{ activeLesson.estimatedMinutes }} minutes estimated</span>
+        <span *ngIf="activeLesson.timeLimitMinutes">{{ activeLesson.timeLimitMinutes }} minute quiz limit</span>
         <span>{{ totalPoints() }} points</span>
         <span>{{ activeLesson.attemptsRemaining }} of {{ activeLesson.maxAttempts }} attempts left</span>
       </div>
@@ -24,7 +25,34 @@
       <p>Your best result is {{ activeLesson.bestPercentage ?? 0 }}%.</p>
     </mat-card>
 
-    <mat-card *ngIf="!submitted() && activeLesson.attemptsRemaining > 0 && currentQuestion() as question" class="question-card">
+    <mat-card *ngIf="activeLesson.lessonType === 'guided' && !quizStarted() && activeLesson.attemptsRemaining > 0" class="content-card">
+      <p class="eyebrow">Study material</p>
+      <h2>Read this before starting the quiz</h2>
+      <div class="lesson-content">{{ activeLesson.content }}</div>
+      <div class="start-panel" *ngIf="activeLesson.timeLimitMinutes">
+        <strong>Ready for the assessment?</strong>
+        <p>Once you press Start quiz, you will have {{ activeLesson.timeLimitMinutes }} minutes. The countdown cannot be paused.</p>
+      </div>
+      <button mat-raised-button color="primary" type="button" (click)="startQuiz()" [disabled]="startingQuiz()">
+        {{ startingQuiz() ? 'Starting...' : 'Start quiz' }}
+      </button>
+    </mat-card>
+
+    <mat-card *ngIf="activeLesson.lessonType === 'quiz' && activeLesson.timeLimitMinutes && !quizStarted() && activeLesson.attemptsRemaining > 0" class="content-card">
+      <p class="eyebrow">Timed assessment</p>
+      <h2>{{ activeLesson.timeLimitMinutes }} minute time limit</h2>
+      <p>The timer begins when you press Start quiz and cannot be paused. When time reaches zero, your current answers are submitted automatically.</p>
+      <button mat-raised-button color="primary" type="button" (click)="startQuiz()" [disabled]="startingQuiz()">
+        {{ startingQuiz() ? 'Starting...' : 'Start quiz' }}
+      </button>
+    </mat-card>
+
+    <div *ngIf="quizStarted() && !submitted() && activeLesson.timeLimitMinutes" class="timer-bar" [class.timer-warning]="(remainingSeconds() ?? 9999) <= 60">
+      <span>{{ timedOut() ? 'Time expired — submitting attempt' : 'Time remaining' }}</span>
+      <strong>{{ timerText() }}</strong>
+    </div>
+
+    <mat-card *ngIf="quizStarted() && !submitted() && activeLesson.attemptsRemaining > 0 && currentQuestion() as question" class="question-card">
       <div class="question-heading">
         <span>Question {{ currentQuestionIndex() + 1 }} of {{ activeLesson.questions.length }}</span>
         <strong>{{ question.points }} points</strong>
@@ -37,6 +65,7 @@
           type="button"
           class="option-button"
           [class.selected]="selectedAnswers()[currentQuestionIndex()] === optionIndex"
+          [disabled]="timedOut() || submitting()"
           (click)="selectAnswer(optionIndex)"
         >
           <span>{{ optionIndex + 1 }}</span>{{ option }}
@@ -44,16 +73,16 @@
       </div>
 
       <p *ngIf="currentQuestionIndex() === activeLesson.questions.length - 1 && !allQuestionsAnswered()" class="answer-reminder">
-        Answer every question before submitting.
+        Answer every question before submitting. Unanswered questions count as incorrect if the timer expires.
       </p>
 
       <div class="lesson-controls">
-        <button mat-button type="button" (click)="previousQuestion()" [disabled]="currentQuestionIndex() === 0">Previous</button>
-        <button *ngIf="currentQuestionIndex() < activeLesson.questions.length - 1" mat-raised-button color="primary" type="button" (click)="nextQuestion()">Next question</button>
+        <button mat-button type="button" (click)="previousQuestion()" [disabled]="currentQuestionIndex() === 0 || timedOut()">Previous</button>
+        <button *ngIf="currentQuestionIndex() < activeLesson.questions.length - 1" mat-raised-button color="primary" type="button" (click)="nextQuestion()" [disabled]="timedOut()">Next question</button>
         <button
           *ngIf="currentQuestionIndex() === activeLesson.questions.length - 1"
           mat-raised-button color="primary" type="button" (click)="submitLesson()"
-          [disabled]="!allQuestionsAnswered() || submitting()"
+          [disabled]="!allQuestionsAnswered() || submitting() || timedOut()"
         >
           {{ submitting() ? 'Saving result...' : 'Submit lesson' }}
         </button>
@@ -61,7 +90,7 @@
     </mat-card>
 
     <mat-card *ngIf="submitted() && result() as savedResult" class="results-card">
-      <p class="eyebrow">Lesson complete</p>
+      <p class="eyebrow">{{ timedOut() ? 'Time expired' : 'Lesson complete' }}</p>
       <div class="grade-summary">
         <div><span>Grade</span><strong>{{ savedResult.grade }}</strong></div>
         <div><span>Score</span><strong>{{ savedResult.score }} / {{ savedResult.totalPoints }}</strong></div>

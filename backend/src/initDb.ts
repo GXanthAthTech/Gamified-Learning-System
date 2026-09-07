@@ -47,6 +47,20 @@ export async function initDb(): Promise<void> {
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 
+    CREATE TABLE IF NOT EXISTS lesson_attempt_sessions (
+      id SERIAL PRIMARY KEY,
+      lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      attempt_number INTEGER NOT NULL CHECK (attempt_number > 0),
+      started_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      expires_at TIMESTAMP NOT NULL,
+      completed_at TIMESTAMP,
+      UNIQUE (lesson_id, user_id, attempt_number)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_lesson_attempt_sessions_user_lesson
+      ON lesson_attempt_sessions(user_id, lesson_id);
+
     CREATE TABLE IF NOT EXISTS lesson_questions (
       id SERIAL PRIMARY KEY,
       lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
@@ -167,6 +181,19 @@ export async function initDb(): Promise<void> {
       ('STREAK_3', 'Three Day Streak', 'Complete a lesson on three consecutive days.', 'streak-3'),
       ('LEVEL_5', 'Level Five', 'Reach level 5.', 'level-5')
     ON CONFLICT (code) DO NOTHING;
+  `);
+
+  await pool.query(`
+    ALTER TABLE lessons ADD COLUMN IF NOT EXISTS lesson_type VARCHAR(20) NOT NULL DEFAULT 'quiz';
+    ALTER TABLE lessons ADD COLUMN IF NOT EXISTS content TEXT;
+    ALTER TABLE lessons ADD COLUMN IF NOT EXISTS time_limit_minutes INTEGER;
+
+    ALTER TABLE lessons DROP CONSTRAINT IF EXISTS lessons_lesson_type_check;
+    ALTER TABLE lessons ADD CONSTRAINT lessons_lesson_type_check CHECK (lesson_type IN ('quiz', 'guided'));
+
+    ALTER TABLE lessons DROP CONSTRAINT IF EXISTS lessons_time_limit_minutes_check;
+    ALTER TABLE lessons ADD CONSTRAINT lessons_time_limit_minutes_check
+      CHECK (time_limit_minutes IS NULL OR time_limit_minutes BETWEEN 1 AND 180);
   `);
 
   await pool.query(`

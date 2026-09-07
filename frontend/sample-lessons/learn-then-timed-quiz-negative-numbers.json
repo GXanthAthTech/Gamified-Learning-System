@@ -1,0 +1,15 @@
+{
+  "title": "Negative Numbers: Learn and Test",
+  "description": "Study the basic rules for negative numbers, then complete a timed knowledge check.",
+  "estimatedMinutes": 15,
+  "maxAttempts": 2,
+  "lessonType": "guided",
+  "content": "Negative numbers are numbers below zero. On a number line, values become smaller as you move left. This means −5 is smaller than −2.\n\nWhen adding a negative number, you move left on the number line. For example, 4 + (−6) = −2. Subtracting a negative has the same effect as adding the positive value, so 3 − (−4) = 7.\n\nFor multiplication and division, two numbers with the same sign produce a positive result, while numbers with different signs produce a negative result.",
+  "timeLimitMinutes": 15,
+  "questions": [
+    {"prompt":"Which number is smaller?","options":["−2","−5","0","2"],"correctAnswer":1,"points":10,"explanation":"−5 lies farther left on the number line than −2."},
+    {"prompt":"What is 4 + (−6)?","options":["−10","−2","2","10"],"correctAnswer":1,"points":10,"explanation":"Adding −6 to 4 gives −2."},
+    {"prompt":"What is 3 − (−4)?","options":["−7","−1","1","7"],"correctAnswer":3,"points":10,"explanation":"Subtracting a negative is equivalent to adding the positive: 3 + 4 = 7."},
+    {"prompt":"What is (−3) × (−4)?","options":["−12","−7","7","12"],"correctAnswer":3,"points":10,"explanation":"Multiplying two negative numbers gives a positive result, so the answer is 12."}
+  ]
+}

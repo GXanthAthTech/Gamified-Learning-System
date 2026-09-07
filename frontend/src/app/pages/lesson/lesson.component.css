@@ -34,3 +34,13 @@
   font-weight: 700;
   color: #2453cc;
 }
+
+.content-card { padding: 32px; border-radius: 18px; box-shadow: 0 10px 28px rgba(21,32,52,.08); }
+.content-card h2 { margin: 0 0 18px; }
+.lesson-content { white-space: pre-line; line-height: 1.75; color: #354052; margin: 0 0 26px; }
+.start-panel { margin: 24px 0; padding: 18px; border: 1px solid #d7dfef; border-radius: 12px; background: #f8faff; }
+.start-panel p { margin: 6px 0 0; color: #5b6678; }
+.timer-bar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 14px; padding: 13px 18px; border-radius: 12px; background: #172033; color: white; font-weight: 700; }
+.timer-bar strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.timer-warning { background: #8a2f22; }
+.option-button:disabled { cursor: not-allowed; opacity: .72; }

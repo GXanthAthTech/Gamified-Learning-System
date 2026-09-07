@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
+  AttemptSession,
   DashboardSummary,
   Lesson,
   LessonResult,
@@ -56,10 +57,18 @@ export class LessonService {
     });
   }
 
-  submitAttempt(id: number, answers: number[]): Observable<{ message: string; result: LessonResult }> {
+  startTimedAttempt(id: number): Observable<{ session: AttemptSession }> {
+    return this.http.post<{ session: AttemptSession }>(
+      `${this.baseUrl}/${id}/start`,
+      {},
+      { headers: this.authHeaders() }
+    );
+  }
+
+  submitAttempt(id: number, answers: number[], sessionId?: number): Observable<{ message: string; result: LessonResult }> {
     return this.http.post<{ message: string; result: LessonResult }>(
       `${this.baseUrl}/${id}/attempts`,
-      { answers },
+      { answers, sessionId },
       { headers: this.authHeaders() }
     );
   }

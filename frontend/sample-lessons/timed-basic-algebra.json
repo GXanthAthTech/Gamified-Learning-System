@@ -1,0 +1,13 @@
+{
+  "title": "Timed Basic Algebra",
+  "description": "Solve introductory algebra questions before the 15-minute timer expires.",
+  "estimatedMinutes": 15,
+  "maxAttempts": 3,
+  "lessonType": "quiz",
+  "timeLimitMinutes": 15,
+  "questions": [
+    {"prompt":"Solve x + 5 = 12.","options":["5","6","7","17"],"correctAnswer":2,"points":10,"explanation":"Subtracting 5 from both sides gives x = 7."},
+    {"prompt":"Solve 3x = 21.","options":["6","7","8","18"],"correctAnswer":1,"points":10,"explanation":"Dividing both sides by 3 gives x = 7."},
+    {"prompt":"Solve 2x + 4 = 14.","options":["4","5","6","9"],"correctAnswer":1,"points":10,"explanation":"Subtract 4 to get 2x = 10, then divide by 2 to get x = 5."}
+  ]
+}

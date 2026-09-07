@@ -1,0 +1,14 @@
+{
+  "title": "Timed Multiplication Challenge",
+  "description": "A short multiplication quiz completed under a 15-minute time limit.",
+  "estimatedMinutes": 15,
+  "maxAttempts": 3,
+  "lessonType": "quiz",
+  "timeLimitMinutes": 15,
+  "questions": [
+    {"prompt":"What is 7 × 8?","options":["54","56","63","64"],"correctAnswer":1,"points":10,"explanation":"7 multiplied by 8 equals 56."},
+    {"prompt":"What is 12 × 6?","options":["62","68","72","76"],"correctAnswer":2,"points":10,"explanation":"12 multiplied by 6 equals 72."},
+    {"prompt":"What is 9 × 11?","options":["90","99","101","109"],"correctAnswer":1,"points":10,"explanation":"9 multiplied by 11 equals 99."},
+    {"prompt":"What is 15 × 4?","options":["45","50","60","75"],"correctAnswer":2,"points":10,"explanation":"15 multiplied by 4 equals 60."}
+  ]
+}

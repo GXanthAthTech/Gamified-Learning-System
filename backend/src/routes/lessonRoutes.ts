@@ -17,10 +17,13 @@ type LessonInput = {
   description?: string;
   estimatedMinutes?: number;
   maxAttempts?: number;
+  lessonType?: 'quiz' | 'guided';
+  content?: string;
+  timeLimitMinutes?: number | null;
   questions?: QuizQuestionInput[];
 };
 
-type AttemptInput = { answers?: number[] };
+type AttemptInput = { answers?: number[]; sessionId?: number };
 type LessonStatus = 'active' | 'archived';
 
 function validateLesson(input: LessonInput): string[] {
@@ -31,6 +34,11 @@ function validateLesson(input: LessonInput): string[] {
   if (input.description && input.description.length > 2000) errors.push('Lesson description must be 2,000 characters or fewer.');
   if (!Number.isInteger(input.estimatedMinutes) || Number(input.estimatedMinutes) < 1) errors.push('estimatedMinutes must be a whole number greater than zero.');
   if (!Number.isInteger(input.maxAttempts) || Number(input.maxAttempts) < 1 || Number(input.maxAttempts) > 20) errors.push('maxAttempts must be a whole number between 1 and 20.');
+  const lessonType = input.lessonType ?? 'quiz';
+  if (!['quiz', 'guided'].includes(lessonType)) errors.push('lessonType must be quiz or guided.');
+  if (lessonType === 'guided' && !input.content?.trim()) errors.push('Guided lessons must include teaching content.');
+  if (input.content && input.content.length > 12000) errors.push('Lesson content must be 12,000 characters or fewer.');
+  if (input.timeLimitMinutes !== undefined && input.timeLimitMinutes !== null && (!Number.isInteger(input.timeLimitMinutes) || Number(input.timeLimitMinutes) < 1 || Number(input.timeLimitMinutes) > 180)) errors.push('timeLimitMinutes must be a whole number between 1 and 180.');
   if (!Array.isArray(input.questions) || input.questions.length === 0) {
     errors.push('At least one quiz question is required.');
     return errors;
@@ -128,9 +136,12 @@ router.get('/dashboard-summary', async (req: AuthenticatedRequest, res: Response
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const result = await pool.query(
-      `SELECT l.id, l.title, l.description, l.estimated_minutes, l.max_attempts, l.status, l.created_at, l.updated_at,
+      `SELECT l.id, l.title, l.description, l.estimated_minutes, l.max_attempts, l.lesson_type, l.content, l.time_limit_minutes, l.status, l.created_at, l.updated_at,
               (SELECT COUNT(*)::int FROM lesson_questions q WHERE q.lesson_id = l.id) AS question_count,
-              COUNT(a.id)::int AS attempts_used,
+              GREATEST(
+                COUNT(a.id)::int,
+                (SELECT COUNT(*)::int FROM lesson_attempt_sessions s WHERE s.lesson_id = l.id AND s.user_id = $1)
+              ) AS attempts_used,
               MAX(a.score)::int AS best_score,
               MAX(a.total_points)::int AS total_points,
               MAX(a.percentage)::float AS best_percentage
@@ -143,7 +154,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     );
     return res.json({ lessons: result.rows.map((row) => ({
       id: row.id, title: row.title, description: row.description,
-      estimatedMinutes: row.estimated_minutes, maxAttempts: row.max_attempts, status: row.status, questionCount: row.question_count,
+      estimatedMinutes: row.estimated_minutes, maxAttempts: row.max_attempts, lessonType: row.lesson_type, content: row.content, timeLimitMinutes: row.time_limit_minutes, status: row.status, questionCount: row.question_count,
       attemptsUsed: row.attempts_used, attemptsRemaining: Math.max(0, row.max_attempts - row.attempts_used),
       bestScore: row.best_score, totalPoints: row.total_points, bestPercentage: row.best_percentage,
       createdAt: row.created_at, updatedAt: row.updated_at
@@ -159,9 +170,12 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
   if (!Number.isInteger(lessonId)) return res.status(400).json({ message: 'Invalid lesson id.' });
   try {
     const lessonResult = await pool.query(
-      `SELECT l.id, l.title, l.description, l.estimated_minutes, l.max_attempts, l.status, l.created_at, l.updated_at,
+      `SELECT l.id, l.title, l.description, l.estimated_minutes, l.max_attempts, l.lesson_type, l.content, l.time_limit_minutes, l.status, l.created_at, l.updated_at,
               (SELECT COUNT(*)::int FROM lesson_questions q WHERE q.lesson_id = l.id) AS question_count,
-              COUNT(a.id)::int AS attempts_used,
+              GREATEST(
+                COUNT(a.id)::int,
+                (SELECT COUNT(*)::int FROM lesson_attempt_sessions s WHERE s.lesson_id = l.id AND s.user_id = $2)
+              ) AS attempts_used,
               MAX(a.score)::int AS best_score,
               MAX(a.percentage)::float AS best_percentage
        FROM lessons l
@@ -182,7 +196,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
     const lesson = lessonResult.rows[0];
     return res.json({ lesson: {
       id: lesson.id, title: lesson.title, description: lesson.description,
-      estimatedMinutes: lesson.estimated_minutes, maxAttempts: lesson.max_attempts, status: lesson.status, questionCount: questionsResult.rows.length === 0 ? 0 : questionMap.size,
+      estimatedMinutes: lesson.estimated_minutes, maxAttempts: lesson.max_attempts, lessonType: lesson.lesson_type, content: lesson.content, timeLimitMinutes: lesson.time_limit_minutes, status: lesson.status, questionCount: questionsResult.rows.length === 0 ? 0 : questionMap.size,
       attemptsUsed: lesson.attempts_used, attemptsRemaining: Math.max(0, lesson.max_attempts - lesson.attempts_used),
       bestScore: lesson.best_score, bestPercentage: lesson.best_percentage,
       createdAt: lesson.created_at, updatedAt: lesson.updated_at, questions: Array.from(questionMap.values())
@@ -257,22 +271,140 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+router.post('/:id/start', async (req: AuthenticatedRequest, res: Response) => {
+  const lessonId = Number(req.params.id);
+  if (!Number.isInteger(lessonId)) return res.status(400).json({ message: 'Invalid lesson id.' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const lessonResult = await client.query(
+      `SELECT id, max_attempts, time_limit_minutes
+       FROM lessons
+       WHERE id = $1 AND owner_user_id = $2
+       FOR UPDATE`,
+      [lessonId, req.user!.id]
+    );
+    if (lessonResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ message: 'Lesson not found.' });
+    }
+
+    const lesson = lessonResult.rows[0];
+    if (lesson.time_limit_minutes === null) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ message: 'This lesson does not use a timed attempt session.' });
+    }
+
+    const existing = await client.query(
+      `SELECT id, attempt_number, started_at, expires_at,
+              GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (expires_at - CURRENT_TIMESTAMP))))::int AS remaining_seconds
+       FROM lesson_attempt_sessions
+       WHERE lesson_id = $1 AND user_id = $2 AND completed_at IS NULL AND expires_at > CURRENT_TIMESTAMP
+       ORDER BY attempt_number DESC
+       LIMIT 1`,
+      [lessonId, req.user!.id]
+    );
+    if (existing.rows.length > 0) {
+      await client.query('COMMIT');
+      const row = existing.rows[0];
+      return res.json({ session: {
+        id: row.id,
+        attemptNumber: row.attempt_number,
+        startedAt: row.started_at,
+        expiresAt: row.expires_at,
+        remainingSeconds: row.remaining_seconds
+      }});
+    }
+
+    await client.query(
+      `UPDATE lesson_attempt_sessions
+       SET completed_at = COALESCE(completed_at, expires_at)
+       WHERE lesson_id = $1 AND user_id = $2 AND completed_at IS NULL AND expires_at <= CURRENT_TIMESTAMP`,
+      [lessonId, req.user!.id]
+    );
+
+    const usedResult = await client.query(
+      `SELECT COUNT(*)::int AS count
+       FROM lesson_attempt_sessions
+       WHERE lesson_id = $1 AND user_id = $2`,
+      [lessonId, req.user!.id]
+    );
+    const attemptsUsed = usedResult.rows[0].count;
+    if (attemptsUsed >= lesson.max_attempts) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ message: 'No attempts remain for this lesson.' });
+    }
+
+    const attemptNumber = attemptsUsed + 1;
+    const sessionResult = await client.query(
+      `INSERT INTO lesson_attempt_sessions (lesson_id, user_id, attempt_number, expires_at)
+       VALUES ($1, $2, $3, CURRENT_TIMESTAMP + ($4 * INTERVAL '1 minute'))
+       RETURNING id, attempt_number, started_at, expires_at,
+                 GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (expires_at - CURRENT_TIMESTAMP))))::int AS remaining_seconds`,
+      [lessonId, req.user!.id, attemptNumber, lesson.time_limit_minutes]
+    );
+    await client.query('COMMIT');
+    const row = sessionResult.rows[0];
+    return res.status(201).json({ session: {
+      id: row.id,
+      attemptNumber: row.attempt_number,
+      startedAt: row.started_at,
+      expiresAt: row.expires_at,
+      remainingSeconds: row.remaining_seconds
+    }});
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Start timed attempt error:', error);
+    return res.status(500).json({ message: 'The timed attempt could not be started.' });
+  } finally {
+    client.release();
+  }
+});
+
 router.post('/:id/attempts', async (req: AuthenticatedRequest, res: Response) => {
   const lessonId = Number(req.params.id);
   const input = req.body as AttemptInput;
   if (!Number.isInteger(lessonId)) return res.status(400).json({ message: 'Invalid lesson id.' });
-  if (!Array.isArray(input.answers) || input.answers.some((answer) => !Number.isInteger(answer))) return res.status(400).json({ message: 'A valid answer is required for every question.' });
+  if (!Array.isArray(input.answers) || input.answers.some((answer) => !Number.isInteger(answer) || answer < -1)) return res.status(400).json({ message: 'A valid answer is required for every question.' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const lessonResult = await client.query('SELECT id, max_attempts FROM lessons WHERE id = $1 AND owner_user_id = $2 FOR UPDATE', [lessonId, req.user!.id]);
+    const lessonResult = await client.query('SELECT id, max_attempts, time_limit_minutes FROM lessons WHERE id = $1 AND owner_user_id = $2 FOR UPDATE', [lessonId, req.user!.id]);
     if (lessonResult.rows.length === 0) { await client.query('ROLLBACK'); return res.status(404).json({ message: 'Lesson not found.' }); }
     const questionsResult = await client.query('SELECT position, correct_answer_index, points FROM lesson_questions WHERE lesson_id = $1 ORDER BY position', [lessonId]);
     if (input.answers.length !== questionsResult.rows.length) { await client.query('ROLLBACK'); return res.status(400).json({ message: 'Please answer every question before submitting.' }); }
-    const attemptsResult = await client.query('SELECT COUNT(*)::int AS count FROM lesson_attempts WHERE lesson_id = $1 AND user_id = $2', [lessonId, req.user!.id]);
-    const attemptsUsed = attemptsResult.rows[0].count;
     const maxAttempts = lessonResult.rows[0].max_attempts;
-    if (attemptsUsed >= maxAttempts) { await client.query('ROLLBACK'); return res.status(409).json({ message: 'No attempts remain for this lesson.' }); }
+    const timeLimitMinutes = lessonResult.rows[0].time_limit_minutes;
+    let attemptsUsed = 0;
+    let attemptNumber = 0;
+    let timedSessionId: number | null = null;
+
+    if (timeLimitMinutes !== null) {
+      if (!Number.isInteger(input.sessionId)) { await client.query('ROLLBACK'); return res.status(400).json({ message: 'This timed lesson requires an active attempt session.' }); }
+      const sessionResult = await client.query(
+        `SELECT id, attempt_number, expires_at, completed_at
+         FROM lesson_attempt_sessions
+         WHERE id = $1 AND lesson_id = $2 AND user_id = $3
+         FOR UPDATE`,
+        [input.sessionId, lessonId, req.user!.id]
+      );
+      if (sessionResult.rows.length === 0 || sessionResult.rows[0].completed_at) { await client.query('ROLLBACK'); return res.status(409).json({ message: 'This timed attempt is no longer active.' }); }
+      const expiry = new Date(sessionResult.rows[0].expires_at).getTime();
+      if (Date.now() > expiry + 10000) {
+        await client.query('UPDATE lesson_attempt_sessions SET completed_at = expires_at WHERE id = $1', [input.sessionId]);
+        await client.query('COMMIT');
+        return res.status(409).json({ message: 'Time expired. This quiz attempt has been terminated.' });
+      }
+      timedSessionId = sessionResult.rows[0].id;
+      attemptNumber = sessionResult.rows[0].attempt_number;
+      attemptsUsed = attemptNumber - 1;
+    } else {
+      const attemptsResult = await client.query('SELECT COUNT(*)::int AS count FROM lesson_attempts WHERE lesson_id = $1 AND user_id = $2', [lessonId, req.user!.id]);
+      attemptsUsed = attemptsResult.rows[0].count;
+      if (attemptsUsed >= maxAttempts) { await client.query('ROLLBACK'); return res.status(409).json({ message: 'No attempts remain for this lesson.' }); }
+      attemptNumber = attemptsUsed + 1;
+    }
     let score = 0;
     let totalPoints = 0;
     questionsResult.rows.forEach((question, index) => {
@@ -281,12 +413,15 @@ router.post('/:id/attempts', async (req: AuthenticatedRequest, res: Response) =>
     });
     const percentage = Number(((score / totalPoints) * 100).toFixed(2));
     const grade = gradeFor(percentage);
-    const attemptNumber = attemptsUsed + 1;
     const saved = await client.query(
       `INSERT INTO lesson_attempts (lesson_id, user_id, attempt_number, answers, score, total_points, percentage, grade)
        VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8)
        RETURNING id, attempt_number, score, total_points, percentage::float, grade, completed_at`,
       [lessonId, req.user!.id, attemptNumber, JSON.stringify(input.answers), score, totalPoints, percentage, grade]);
+
+    if (timedSessionId !== null) {
+      await client.query('UPDATE lesson_attempt_sessions SET completed_at = CURRENT_TIMESTAMP WHERE id = $1', [timedSessionId]);
+    }
 
     const userProgressResult = await client.query(
       `SELECT experience_points, current_streak, longest_streak, last_lesson_date
@@ -369,9 +504,9 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     await client.query('BEGIN');
     const lessonResult = await client.query(
-      `INSERT INTO lessons (owner_user_id, title, description, estimated_minutes, max_attempts)
-       VALUES ($1,$2,$3,$4,$5) RETURNING id,title,description,estimated_minutes,max_attempts,status,created_at,updated_at`,
-      [req.user!.id, input.title!.trim(), input.description?.trim() || '', input.estimatedMinutes, input.maxAttempts]);
+      `INSERT INTO lessons (owner_user_id, title, description, estimated_minutes, max_attempts, lesson_type, content, time_limit_minutes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,title,description,estimated_minutes,max_attempts,lesson_type,content,time_limit_minutes,status,created_at,updated_at`,
+      [req.user!.id, input.title!.trim(), input.description?.trim() || '', input.estimatedMinutes, input.maxAttempts, input.lessonType ?? 'quiz', input.content?.trim() || null, input.timeLimitMinutes ?? null]);
     const lessonId = lessonResult.rows[0].id;
     for (let questionIndex = 0; questionIndex < input.questions!.length; questionIndex += 1) {
       const question = input.questions![questionIndex];
@@ -387,7 +522,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
     const row = lessonResult.rows[0];
     return res.status(201).json({ message: 'Lesson uploaded successfully.', lesson: {
       id: row.id, title: row.title, description: row.description, estimatedMinutes: row.estimated_minutes,
-      maxAttempts: row.max_attempts, status: row.status, questionCount: input.questions!.length, attemptsUsed: 0, attemptsRemaining: row.max_attempts,
+      maxAttempts: row.max_attempts, lessonType: row.lesson_type, content: row.content, timeLimitMinutes: row.time_limit_minutes, status: row.status, questionCount: input.questions!.length, attemptsUsed: 0, attemptsRemaining: row.max_attempts,
       bestScore: null, totalPoints: null, bestPercentage: null, createdAt: row.created_at, updatedAt: row.updated_at
     }});
   } catch (error) {

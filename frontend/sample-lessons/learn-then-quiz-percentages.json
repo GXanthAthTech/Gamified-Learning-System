@@ -1,0 +1,13 @@
+{
+  "title": "Understanding Percentages",
+  "description": "Read a short introduction to percentages, then complete a quiz on the concepts.",
+  "estimatedMinutes": 12,
+  "maxAttempts": 3,
+  "lessonType": "guided",
+  "content": "A percentage describes an amount out of 100. The symbol % means ‘per hundred’. For example, 25% means 25 out of every 100, which is the same as 25/100 or 0.25.\n\nTo convert a percentage to a decimal, divide by 100. For example, 60% becomes 0.60. To find a percentage of an amount, multiply the decimal form by that amount. For example, 20% of 50 is 0.20 × 50 = 10.\n\nPercentages can also be compared by thinking of them as parts of the same whole. A value of 75% is larger than 50% because 75 out of 100 is larger than 50 out of 100. When you are ready, start the quiz below.",
+  "questions": [
+    {"prompt":"What does 25% mean?","options":["25 out of 100","25 out of 10","1 out of 25","100 out of 25"],"correctAnswer":0,"points":10,"explanation":"Percent means per hundred, so 25% means 25 out of 100."},
+    {"prompt":"What is 60% written as a decimal?","options":["0.06","0.6","6.0","60.0"],"correctAnswer":1,"points":10,"explanation":"Dividing 60 by 100 gives 0.6."},
+    {"prompt":"What is 20% of 50?","options":["5","10","20","25"],"correctAnswer":1,"points":10,"explanation":"20% is 0.20, and 0.20 × 50 = 10."}
+  ]
+}
