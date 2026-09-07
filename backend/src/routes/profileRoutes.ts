@@ -16,9 +16,9 @@ function borderForLevel(level: number): string {
   return 'bronze';
 }
 
-function mapProfile(row: any, achievements: any[]) {
-  const experiencePoints = Number(row.experience_points || 0);
-  const level = levelFromExperience(experiencePoints);
+function mapProfile(row: any) {
+  const totalXp = Number(row.experience_points || 0);
+  const level = levelFromExperience(totalXp);
   const currentStreak = !row.last_lesson_date || new Date(row.last_lesson_date) < new Date(new Date().setHours(0, 0, 0, 0) - 86400000)
     ? 0
     : Number(row.current_streak || 0);
@@ -29,41 +29,40 @@ function mapProfile(row: any, achievements: any[]) {
     avatarKey: row.avatar_key,
     accountType: row.account_type,
     level,
-    experiencePoints,
+    totalXp,
     currentStreak,
     longestStreak: Number(row.longest_streak || 0),
     avatarBorder: borderForLevel(level),
-    badges: achievements.map((achievement) => ({
-      code: achievement.code,
-      name: achievement.name,
-      description: achievement.description,
-      badgeKey: achievement.badge_key,
-      awardedAt: achievement.awarded_at
-    }))
+    badges: Array.isArray(row.badges) ? row.badges : []
   };
 }
 
 async function loadProfile(userId: number) {
-  const [userResult, achievementResult] = await Promise.all([
-    pool.query(
-      `SELECT display_name, friend_code, avatar_key, account_type, experience_points,
-              current_streak, longest_streak, last_lesson_date
-       FROM users
-       WHERE id = $1`,
-      [userId]
-    ),
-    pool.query(
-      `SELECT a.code, a.name, a.description, a.badge_key, ua.awarded_at
-       FROM user_achievements ua
-       JOIN achievements a ON a.id = ua.achievement_id
-       WHERE ua.user_id = $1
-       ORDER BY ua.awarded_at DESC`,
-      [userId]
-    )
-  ]);
+  const result = await pool.query(
+    `SELECT u.display_name, u.friend_code, u.avatar_key, u.account_type,
+            u.experience_points, u.current_streak, u.longest_streak, u.last_lesson_date,
+            COALESCE(
+              json_agg(
+                json_build_object(
+                  'code', a.code,
+                  'name', a.name,
+                  'description', a.description,
+                  'badgeKey', a.badge_key,
+                  'awardedAt', ua.awarded_at
+                ) ORDER BY ua.awarded_at DESC
+              ) FILTER (WHERE a.id IS NOT NULL),
+              '[]'::json
+            ) AS badges
+     FROM users u
+     LEFT JOIN user_achievements ua ON ua.user_id = u.id
+     LEFT JOIN achievements a ON a.id = ua.achievement_id
+     WHERE u.id = $1
+     GROUP BY u.id`,
+    [userId]
+  );
 
-  if (userResult.rows.length === 0) return null;
-  return mapProfile(userResult.rows[0], achievementResult.rows);
+  if (result.rows.length === 0) return null;
+  return mapProfile(result.rows[0]);
 }
 
 router.use(authenticate);
@@ -106,6 +105,7 @@ router.get('/:friendCode', async (req: AuthenticatedRequest, res: Response) => {
     if (userResult.rows.length === 0) return res.status(404).json({ message: 'No user was found with that friend code.' });
 
     const profile = await loadProfile(userResult.rows[0].id);
+    if (!profile) return res.status(404).json({ message: 'Profile not found.' });
     return res.json({ profile });
   } catch (error) {
     console.error('Public profile load error:', error);
