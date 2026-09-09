@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FriendshipStatus, PublicProfile } from '../../models/profile.model';
@@ -9,6 +9,7 @@ import { ProfileService } from '../../services/profile.service';
 export class PublicProfileComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   readonly profileService = inject(ProfileService);
+  private readonly cdr = inject(ChangeDetectorRef);
   profile: PublicProfile | null = null;
   friendshipStatus: FriendshipStatus = 'none';
   isLoading = true;
@@ -25,8 +26,17 @@ export class PublicProfileComponent implements OnInit {
     if (!this.profile || this.isUpdatingFriend) return;
     this.isUpdatingFriend = true; this.friendMessage = '';
     this.profileService.sendFriendRequest(this.profile.friendCode).subscribe({
-      next: ({ message }) => { this.friendMessage = message; this.friendshipStatus = 'outgoing'; this.isUpdatingFriend = false; },
-      error: (error) => { this.friendMessage = error.error?.message || 'Friend request could not be sent.'; this.isUpdatingFriend = false; }
+      next: ({ message }) => {
+        this.friendMessage = message;
+        this.friendshipStatus = 'outgoing';
+        this.isUpdatingFriend = false;
+        this.cdr.markForCheck();
+      },
+      error: (error) => {
+        this.friendMessage = error.error?.message || 'Friend request could not be sent.';
+        this.isUpdatingFriend = false;
+        this.cdr.markForCheck();
+      }
     });
   }
 
@@ -37,6 +47,7 @@ export class PublicProfileComponent implements OnInit {
       console.error('[PublicProfile] invalid friend code in route:', friendCode);
       this.message = 'Invalid friend code in the profile URL.';
       this.isLoading = false;
+      this.cdr.markForCheck();
       return;
     }
 
@@ -46,6 +57,7 @@ export class PublicProfileComponent implements OnInit {
         this.profile = profile;
         this.friendshipStatus = friendshipStatus;
         this.isLoading = false;
+        this.cdr.markForCheck();
       },
       error: (error) => {
         console.error('[PublicProfile] load subscription error', error);
@@ -53,6 +65,7 @@ export class PublicProfileComponent implements OnInit {
           ? 'Profile lookup timed out. Check the browser console and Railway backend logs for [ProfileSearch].'
           : error.error?.message || `Profile could not be loaded${error?.status ? ` (HTTP ${error.status})` : ''}.`;
         this.isLoading = false;
+        this.cdr.markForCheck();
       }
     });
   }
