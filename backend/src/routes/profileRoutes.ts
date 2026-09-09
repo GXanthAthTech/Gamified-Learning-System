@@ -244,16 +244,26 @@ router.get('/:friendCode', async (req: AuthenticatedRequest, res: Response) => {
 
     let friendshipStatus: 'self' | 'none' | 'outgoing' | 'incoming' | 'friends' = targetId === req.user!.id ? 'self' : 'none';
     if (targetId !== req.user!.id) {
-      const friendship = await pool.query(
-        `SELECT requester_user_id, status FROM friendships
-         WHERE LEAST(requester_user_id, addressee_user_id) = LEAST($1, $2)
-           AND GREATEST(requester_user_id, addressee_user_id) = GREATEST($1, $2)`,
-        [req.user!.id, targetId]
-      );
-      if (friendship.rows.length) {
-        friendshipStatus = friendship.rows[0].status === 'accepted'
-          ? 'friends'
-          : Number(friendship.rows[0].requester_user_id) === req.user!.id ? 'outgoing' : 'incoming';
+      try {
+        const friendshipQuery = pool.query(
+          `SELECT requester_user_id, status FROM friendships
+           WHERE LEAST(requester_user_id, addressee_user_id) = LEAST($1, $2)
+             AND GREATEST(requester_user_id, addressee_user_id) = GREATEST($1, $2)
+           LIMIT 1`,
+          [req.user!.id, targetId]
+        );
+        const friendship = await Promise.race([
+          friendshipQuery,
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Friendship lookup timed out')), 3000))
+        ]);
+        if (friendship.rows.length) {
+          friendshipStatus = friendship.rows[0].status === 'accepted'
+            ? 'friends'
+            : Number(friendship.rows[0].requester_user_id) === req.user!.id ? 'outgoing' : 'incoming';
+        }
+      } catch (friendshipError) {
+        // Friendship metadata must never prevent a public profile from loading.
+        console.error('Friendship status lookup error:', friendshipError);
       }
     }
     return res.json({ profile, friendshipStatus });
