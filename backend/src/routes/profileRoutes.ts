@@ -232,44 +232,105 @@ router.delete('/me/friends/:friendCode', async (req: AuthenticatedRequest, res: 
 });
 
 router.get('/:friendCode', async (req: AuthenticatedRequest, res: Response) => {
+  const requestId = Math.random().toString(36).slice(2, 9);
+  const startedAt = Date.now();
+  const friendCode = String(req.params.friendCode || '').trim();
+  const viewerId = req.user?.id;
+
+  console.info(`[ProfileSearch:${requestId}] START`, {
+    friendCode,
+    viewerId,
+    origin: req.headers.origin,
+    host: req.headers.host,
+    forwardedHost: req.headers['x-forwarded-host'],
+    forwardedProto: req.headers['x-forwarded-proto']
+  });
+
   try {
-    const friendCode = req.params.friendCode.trim();
-    if (!/^1\d{7}$/.test(friendCode)) return res.status(400).json({ message: 'Friend codes must contain eight digits and begin with 1.' });
+    if (!/^1\d{7}$/.test(friendCode)) {
+      console.warn(`[ProfileSearch:${requestId}] invalid friend code`, friendCode);
+      return res.status(400).json({ message: 'Friend codes must contain eight digits and begin with 1.' });
+    }
 
-    const userResult = await pool.query('SELECT id FROM users WHERE friend_code = $1', [friendCode]);
-    if (userResult.rows.length === 0) return res.status(404).json({ message: 'No user was found with that friend code.' });
-    const targetId = Number(userResult.rows[0].id);
-    const profile = await loadProfile(targetId);
-    if (!profile) return res.status(404).json({ message: 'Profile not found.' });
+    console.info(`[ProfileSearch:${requestId}] querying target user`);
+    const userResult = await pool.query(
+      `SELECT id, display_name, friend_code, avatar_key, account_type, experience_points,
+              current_streak, longest_streak, last_lesson_date
+       FROM users
+       WHERE friend_code = $1
+       LIMIT 1`,
+      [friendCode]
+    );
+    console.info(`[ProfileSearch:${requestId}] target query complete`, { rows: userResult.rows.length, elapsedMs: Date.now() - startedAt });
 
-    let friendshipStatus: 'self' | 'none' | 'outgoing' | 'incoming' | 'friends' = targetId === req.user!.id ? 'self' : 'none';
-    if (targetId !== req.user!.id) {
+    if (userResult.rows.length === 0) {
+      return res.status(404).json({ message: 'No user was found with that friend code.' });
+    }
+
+    const targetRow = userResult.rows[0];
+    const targetId = Number(targetRow.id);
+
+    // Achievements are non-essential profile decoration. If a migrated Railway DB
+    // is missing/locking that table, return the profile without badges instead of hanging.
+    let achievements: any[] = [];
+    try {
+      console.info(`[ProfileSearch:${requestId}] querying achievements`, { targetId });
+      const achievementResult = await pool.query(
+        `SELECT a.code, a.name, a.description, a.badge_key, ua.awarded_at
+         FROM user_achievements ua
+         JOIN achievements a ON a.id = ua.achievement_id
+         WHERE ua.user_id = $1
+         ORDER BY ua.awarded_at DESC`,
+        [targetId]
+      );
+      achievements = achievementResult.rows;
+      console.info(`[ProfileSearch:${requestId}] achievements complete`, { count: achievements.length, elapsedMs: Date.now() - startedAt });
+    } catch (achievementError) {
+      console.error(`[ProfileSearch:${requestId}] achievements failed; continuing without badges`, achievementError);
+    }
+
+    const profile = mapProfile(targetRow, achievements);
+    let friendshipStatus: 'self' | 'none' | 'outgoing' | 'incoming' | 'friends' = targetId === viewerId ? 'self' : 'none';
+
+    if (targetId !== viewerId) {
       try {
-        const friendshipQuery = pool.query(
-          `SELECT requester_user_id, status FROM friendships
-           WHERE LEAST(requester_user_id, addressee_user_id) = LEAST($1, $2)
-             AND GREATEST(requester_user_id, addressee_user_id) = GREATEST($1, $2)
+        console.info(`[ProfileSearch:${requestId}] querying friendship`, { viewerId, targetId });
+        const friendship = await pool.query(
+          `SELECT requester_user_id, status
+           FROM friendships
+           WHERE (requester_user_id = $1 AND addressee_user_id = $2)
+              OR (requester_user_id = $2 AND addressee_user_id = $1)
            LIMIT 1`,
-          [req.user!.id, targetId]
+          [viewerId, targetId]
         );
-        const friendship = await Promise.race([
-          friendshipQuery,
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Friendship lookup timed out')), 3000))
-        ]);
         if (friendship.rows.length) {
           friendshipStatus = friendship.rows[0].status === 'accepted'
             ? 'friends'
-            : Number(friendship.rows[0].requester_user_id) === req.user!.id ? 'outgoing' : 'incoming';
+            : Number(friendship.rows[0].requester_user_id) === viewerId ? 'outgoing' : 'incoming';
         }
+        console.info(`[ProfileSearch:${requestId}] friendship complete`, { friendshipStatus, elapsedMs: Date.now() - startedAt });
       } catch (friendshipError) {
-        // Friendship metadata must never prevent a public profile from loading.
-        console.error('Friendship status lookup error:', friendshipError);
+        // Important for partially migrated Railway databases: friendship metadata
+        // must not prevent an otherwise valid public profile from loading.
+        console.error(`[ProfileSearch:${requestId}] friendship query failed; defaulting to none`, friendshipError);
+        friendshipStatus = 'none';
       }
     }
+
+    console.info(`[ProfileSearch:${requestId}] SUCCESS`, { targetId, friendshipStatus, elapsedMs: Date.now() - startedAt });
     return res.json({ profile, friendshipStatus });
-  } catch (error) {
-    console.error('Public profile load error:', error);
-    return res.status(500).json({ message: 'Public profile could not be loaded.' });
+  } catch (error: any) {
+    console.error(`[ProfileSearch:${requestId}] FAILED`, {
+      elapsedMs: Date.now() - startedAt,
+      message: error?.message,
+      code: error?.code,
+      detail: error?.detail,
+      stack: error?.stack
+    });
+    return res.status(500).json({
+      message: 'Public profile could not be loaded.',
+      debugId: requestId
+    });
   }
 });
 

@@ -1,34 +1,96 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, timeout } from 'rxjs';
+import { Observable, tap, timeout } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { PublicProfile } from '../models/profile.model';
+import { FriendRequest, FriendSummary, FriendshipStatus, PublicProfile } from '../models/profile.model';
 
 @Injectable({ providedIn: 'root' })
 export class ProfileService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiUrl}/api/profiles`;
+  private readonly apiRoot = String(environment.apiUrl || '').replace(/\/+$/, '');
+  private readonly baseUrl = `${this.apiRoot}/api/profiles`;
+
+  constructor() {
+    console.info('[ProfileService] initialised', {
+      apiUrl: environment.apiUrl,
+      normalizedApiRoot: this.apiRoot,
+      profileBaseUrl: this.baseUrl,
+      pageOrigin: window.location.origin
+    });
+  }
 
   getMyProfile(): Observable<{ profile: PublicProfile }> {
     return this.http.get<{ profile: PublicProfile }>(`${this.baseUrl}/me`, { headers: this.authHeaders() });
   }
 
-  getPublicProfile(friendCode: string): Observable<{ profile: PublicProfile }> {
+  getPublicProfile(friendCode: string): Observable<{ profile: PublicProfile; friendshipStatus: FriendshipStatus }> {
+    const code = String(friendCode || '').trim();
+    const url = `${this.baseUrl}/${encodeURIComponent(code)}`;
+    const startedAt = performance.now();
+    console.groupCollapsed(`[ProfileSearch] GET ${url}`);
+    console.info('[ProfileSearch] friendCode:', code);
+    console.info('[ProfileSearch] token present:', this.hasToken());
+    console.info('[ProfileSearch] frontend origin:', window.location.origin);
+    console.info('[ProfileSearch] API root:', this.apiRoot);
+    console.groupEnd();
+
     return this.http
-      .get<{ profile: PublicProfile }>(`${this.baseUrl}/${friendCode}`, { headers: this.authHeaders() })
-      .pipe(timeout(10000));
+      .get<{ profile: PublicProfile; friendshipStatus: FriendshipStatus }>(url, { headers: this.authHeaders() })
+      .pipe(
+        timeout(12000),
+        tap({
+          next: (body) => console.info('[ProfileSearch] SUCCESS', {
+            elapsedMs: Math.round(performance.now() - startedAt),
+            friendCode: code,
+            friendshipStatus: body.friendshipStatus,
+            profile: body.profile
+          }),
+          error: (error) => console.error('[ProfileSearch] FAILED', {
+            elapsedMs: Math.round(performance.now() - startedAt),
+            friendCode: code,
+            url,
+            name: error?.name,
+            status: error?.status,
+            statusText: error?.statusText,
+            message: error?.message,
+            responseBody: error?.error
+          })
+        })
+      );
   }
 
   updateAvatar(avatarKey: string): Observable<{ message: string; profile: PublicProfile }> {
-    return this.http.patch<{ message: string; profile: PublicProfile }>(
-      `${this.baseUrl}/me/avatar`,
-      { avatarKey },
-      { headers: this.authHeaders() }
-    );
+    return this.http.patch<{ message: string; profile: PublicProfile }>(`${this.baseUrl}/me/avatar`, { avatarKey }, { headers: this.authHeaders() });
   }
 
-  avatarUrl(avatarKey: string): string {
-    return `assets/avatars/${avatarKey}.png`;
+  getFriends(): Observable<{ friends: FriendSummary[] }> {
+    return this.http.get<{ friends: FriendSummary[] }>(`${this.baseUrl}/me/friends`, { headers: this.authHeaders() });
+  }
+
+  getFriendRequests(): Observable<{ incoming: FriendRequest[]; outgoing: FriendRequest[] }> {
+    return this.http.get<{ incoming: FriendRequest[]; outgoing: FriendRequest[] }>(`${this.baseUrl}/me/friend-requests`, { headers: this.authHeaders() });
+  }
+
+  sendFriendRequest(friendCode: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/me/friend-requests`, { friendCode }, { headers: this.authHeaders() });
+  }
+
+  acceptFriendRequest(requestId: number): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/me/friend-requests/${requestId}/accept`, {}, { headers: this.authHeaders() });
+  }
+
+  removeFriendRequest(requestId: number): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.baseUrl}/me/friend-requests/${requestId}`, { headers: this.authHeaders() });
+  }
+
+  removeFriend(friendCode: string): Observable<{ message: string }> {
+    return this.http.delete<{ message: string }>(`${this.baseUrl}/me/friends/${friendCode}`, { headers: this.authHeaders() });
+  }
+
+  avatarUrl(avatarKey: string): string { return `assets/avatars/${avatarKey}.png`; }
+
+  private hasToken(): boolean {
+    return Boolean(localStorage.getItem('authToken') || localStorage.getItem('token'));
   }
 
   private authHeaders(): HttpHeaders {

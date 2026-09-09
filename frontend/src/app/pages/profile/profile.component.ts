@@ -67,8 +67,20 @@ export class ProfileComponent implements OnInit {
 
   findProfile(): void {
     const code = this.friendSearch.trim();
-    if (!/^1\d{7}$/.test(code)) { this.profileMessage = 'Enter an eight-digit PC friend code beginning with 1.'; return; }
-    this.router.navigate(['/profiles', code]);
+    console.info('[ProfileSearch] Find profile clicked', { rawValue: this.friendSearch, normalizedCode: code });
+    if (!/^1\d{7}$/.test(code)) {
+      console.warn('[ProfileSearch] Friend code rejected by client validation', code);
+      this.profileMessage = 'Enter an eight-digit PC friend code beginning with 1.';
+      return;
+    }
+    this.profileMessage = '';
+    this.router.navigate(['/profiles', code]).then((navigated) => {
+      console.info('[ProfileSearch] Angular navigation result', { navigated, target: `/profiles/${code}`, currentUrl: this.router.url });
+      if (!navigated) this.profileMessage = 'Could not navigate to that profile. Check the browser console.';
+    }).catch((error) => {
+      console.error('[ProfileSearch] Angular navigation failed', error);
+      this.profileMessage = 'Could not navigate to that profile.';
+    });
   }
 
   acceptRequest(requestId: number): void {
