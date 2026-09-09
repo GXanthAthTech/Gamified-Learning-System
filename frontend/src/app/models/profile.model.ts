@@ -18,3 +18,19 @@ export interface PublicProfile {
   accountType: 'student' | 'teacher';
   badges: ProfileBadge[];
 }
+
+export interface FriendSummary {
+  displayName: string;
+  friendCode: string;
+  avatarKey: string;
+  avatarBorder: string;
+  level: number;
+  currentStreak: number;
+}
+
+export interface FriendRequest extends FriendSummary {
+  requestId: number;
+  createdAt: string;
+}
+
+export type FriendshipStatus = 'self' | 'none' | 'outgoing' | 'incoming' | 'friends';

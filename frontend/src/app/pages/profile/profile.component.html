@@ -9,6 +9,7 @@
     <nav class="side-nav">
       <button type="button" class="side-nav-button" [class.active]="activeTab === 'public'" (click)="setActiveTab('public')">Public Profile</button>
       <button type="button" class="side-nav-button" [class.active]="activeTab === 'account'" (click)="setActiveTab('account')">My Account</button>
+      <button type="button" class="side-nav-button" [class.active]="activeTab === 'friends'" (click)="setActiveTab('friends')">Friends</button>
       <button type="button" class="side-nav-button" [class.active]="activeTab === 'lessons'" (click)="setActiveTab('lessons')">My Lessons</button>
       <button type="button" class="side-nav-button" [class.active]="activeTab === 'classes'" (click)="setActiveTab('classes')">My Classes</button>
     </nav>
@@ -23,26 +24,53 @@
 
     <section class="tab-panel" [ngSwitch]="activeTab">
       <ng-container *ngSwitchCase="'public'">
-      <article class="content-card" *ngIf="profile() as learner">
-        <div class="section-title-row"><div><p class="eyebrow">Public Profile</p><h2>Progress and identity</h2></div><a [routerLink]="['/profiles', learner.friendCode]">View public page</a></div>
-        <div class="stat-grid">
-          <div><strong>{{ learner.level }}</strong><span>Level</span></div><div><strong>{{ learner.totalXp }}</strong><span>Total XP</span></div><div><strong>{{ learner.currentStreak }}</strong><span>Current streak</span></div><div><strong>{{ learner.longestStreak }}</strong><span>Best streak</span></div>
-        </div>
-        <h3>Choose an avatar</h3>
-        <div class="avatar-picker">
-          <button *ngFor="let avatar of avatarOptions" type="button" [class.selected]="learner.avatarKey === avatar" (click)="selectAvatar(avatar)" [disabled]="isSavingAvatar">
-            <img [src]="profileService.avatarUrl(avatar)" [alt]="avatar">
-          </button>
-        </div>
-        <div class="badge-section"><h3>Badges</h3><p *ngIf="learner.badges.length === 0">No badges earned yet.</p><div class="badge-list" *ngIf="learner.badges.length"><article *ngFor="let badge of learner.badges"><span>★</span><div><strong>{{ badge.name }}</strong><p>{{ badge.description }}</p></div></article></div></div>
-        <div class="friend-search"><h3>Find a learner</h3><p>Enter a PC friend code to open another user's public profile.</p><div><input [(ngModel)]="friendSearch" maxlength="8" inputmode="numeric" placeholder="10000000" (keyup.enter)="findProfile()"><button mat-raised-button color="primary" type="button" (click)="findProfile()">Find profile</button></div></div>
-      </article>
+        <article class="content-card" *ngIf="profile() as learner">
+          <div class="section-title-row"><div><p class="eyebrow">Public Profile</p><h2>Progress and identity</h2></div><a [routerLink]="['/profiles', learner.friendCode]">View public page</a></div>
+          <div class="stat-grid">
+            <div><strong>{{ learner.level }}</strong><span>Level</span></div><div><strong>{{ learner.totalXp }}</strong><span>Total XP</span></div><div><strong>{{ learner.currentStreak }}</strong><span>Current streak</span></div><div><strong>{{ learner.longestStreak }}</strong><span>Best streak</span></div>
+          </div>
+          <h3>Choose an avatar</h3>
+          <div class="avatar-picker">
+            <button *ngFor="let avatar of avatarOptions" type="button" [class.selected]="learner.avatarKey === avatar" (click)="selectAvatar(avatar)" [disabled]="isSavingAvatar"><img [src]="profileService.avatarUrl(avatar)" [alt]="avatar"></button>
+          </div>
+          <div class="badge-section"><h3>Badges</h3><p *ngIf="learner.badges.length === 0">No badges earned yet.</p><div class="badge-list" *ngIf="learner.badges.length"><article *ngFor="let badge of learner.badges"><span>★</span><div><strong>{{ badge.name }}</strong><p>{{ badge.description }}</p></div></article></div></div>
+          <div class="friend-search"><h3>Find a learner</h3><p>Enter a PC friend code to open another user's public profile and send a friend request.</p><div><input [(ngModel)]="friendSearch" maxlength="8" inputmode="numeric" placeholder="10000000" (keyup.enter)="findProfile()"><button mat-raised-button color="primary" type="button" (click)="findProfile()">Find profile</button></div></div>
+        </article>
       </ng-container>
 
       <article *ngSwitchCase="'account'" class="content-card">
         <p class="eyebrow">My Account</p><h2>Account information</h2>
-        <dl class="account-details"><div><dt>Display name</dt><dd>{{ user?.displayName || 'Learner' }}</dd></div><div><dt>Email address</dt><dd>{{ user?.email || 'No email available' }}</dd></div><div><dt>Account type</dt><dd><span  class="account-type-tag"  [class.teacher]="profile()?.accountType === 'teacher'">  {{ profile()?.accountType === 'teacher' ? 'Teacher' : 'Student' }} </span></dd></div></dl>
+        <dl class="account-details"><div><dt>Display name</dt><dd>{{ user?.displayName || 'Learner' }}</dd></div><div><dt>Email address</dt><dd>{{ user?.email || 'No email available' }}</dd></div><div><dt>Account type</dt><dd><span class="account-type-tag" [class.teacher]="profile()?.accountType === 'teacher'">{{ profile()?.accountType === 'teacher' ? 'Teacher' : 'Student' }}</span></dd></div></dl>
         <div class="danger-zone"><h3>Delete account</h3><p>This removes your account from the system.</p><button mat-stroked-button color="warn" type="button" (click)="deleteAccount()" [disabled]="isDeletingAccount">{{ isDeletingAccount ? 'Deleting...' : 'Delete account' }}</button><p class="error-message" *ngIf="accountMessage">{{ accountMessage }}</p></div>
+      </article>
+
+      <article *ngSwitchCase="'friends'" class="content-card">
+        <div class="section-title-row"><div><p class="eyebrow">Friends</p><h2>Your learning circle</h2></div></div>
+        <div class="friend-tabs"><button type="button" [class.active]="activeFriendsTab === 'friends'" (click)="setFriendsTab('friends')">Friends</button><button type="button" [class.active]="activeFriendsTab === 'requests'" (click)="setFriendsTab('requests')">Friend requests <span *ngIf="incomingRequests().length">{{ incomingRequests().length }}</span></button></div>
+        <p class="friends-message" *ngIf="friendsMessage">{{ friendsMessage }}</p>
+
+        <section *ngIf="activeFriendsTab === 'friends'">
+          <p class="empty-state" *ngIf="isLoadingFriends">Loading friends...</p>
+          <p class="empty-state" *ngIf="!isLoadingFriends && friends().length === 0">No friends added yet. Find someone using their friend code from the Public Profile tab.</p>
+          <div class="friend-list" *ngIf="!isLoadingFriends && friends().length">
+            <article class="friend-row" *ngFor="let friend of friends()">
+              <a class="friend-main" [routerLink]="['/profiles', friend.friendCode]"><div class="friend-avatar" [ngClass]="'border-' + friend.avatarBorder"><img [src]="profileService.avatarUrl(friend.avatarKey)" alt=""></div><div><strong>{{ friend.displayName }}</strong><span>{{ friend.friendCode }} · Level {{ friend.level }} · {{ friend.currentStreak }} day streak</span></div></a>
+              <button mat-stroked-button type="button" (click)="removeFriend(friend)">Remove</button>
+            </article>
+          </div>
+        </section>
+
+        <section *ngIf="activeFriendsTab === 'requests'">
+          <p class="empty-state" *ngIf="isLoadingRequests">Loading requests...</p>
+          <ng-container *ngIf="!isLoadingRequests">
+            <h3>Incoming</h3>
+            <p class="empty-state" *ngIf="incomingRequests().length === 0">No incoming friend requests.</p>
+            <div class="friend-list"><article class="friend-row" *ngFor="let request of incomingRequests()"><a class="friend-main" [routerLink]="['/profiles', request.friendCode]"><div class="friend-avatar" [ngClass]="'border-' + request.avatarBorder"><img [src]="profileService.avatarUrl(request.avatarKey)" alt=""></div><div><strong>{{ request.displayName }}</strong><span>{{ request.friendCode }} · Level {{ request.level }}</span></div></a><div class="request-actions"><button mat-raised-button color="primary" type="button" (click)="acceptRequest(request.requestId)">Accept</button><button mat-stroked-button type="button" (click)="declineRequest(request.requestId)">Decline</button></div></article></div>
+            <h3 class="outgoing-title">Sent</h3>
+            <p class="empty-state" *ngIf="outgoingRequests().length === 0">No pending sent requests.</p>
+            <div class="friend-list"><article class="friend-row" *ngFor="let request of outgoingRequests()"><a class="friend-main" [routerLink]="['/profiles', request.friendCode]"><div class="friend-avatar" [ngClass]="'border-' + request.avatarBorder"><img [src]="profileService.avatarUrl(request.avatarKey)" alt=""></div><div><strong>{{ request.displayName }}</strong><span>{{ request.friendCode }} · Awaiting response</span></div></a><button mat-stroked-button type="button" (click)="cancelRequest(request.requestId)">Cancel</button></article></div>
+          </ng-container>
+        </section>
       </article>
 
       <article *ngSwitchCase="'lessons'" class="content-card"><p class="eyebrow">My Lessons</p><h2>Saved lessons</h2><p class="empty-state" *ngIf="lessons.length === 0">No lessons added yet.</p></article>

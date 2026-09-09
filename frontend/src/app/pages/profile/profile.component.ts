@@ -3,11 +3,12 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { PublicProfile } from '../../models/profile.model';
+import { FriendRequest, FriendSummary, PublicProfile } from '../../models/profile.model';
 import { AuthService } from '../../services/auth.service';
 import { ProfileService } from '../../services/profile.service';
 
-type ProfileTab = 'public' | 'account' | 'lessons' | 'classes';
+type ProfileTab = 'public' | 'account' | 'lessons' | 'classes' | 'friends';
+type FriendsTab = 'friends' | 'requests';
 interface LessonItem { id: number; title: string; status: string; }
 interface ClassItem { id: number; name: string; role: string; }
 
@@ -26,40 +27,75 @@ export class ProfileComponent implements OnInit {
   readonly user = this.authService.getStoredUser();
   readonly avatarOptions = ['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4'];
   activeTab: ProfileTab = 'public';
+  activeFriendsTab: FriendsTab = 'friends';
   readonly profile = signal<PublicProfile | null>(null);
+  readonly friends = signal<FriendSummary[]>([]);
+  readonly incomingRequests = signal<FriendRequest[]>([]);
+  readonly outgoingRequests = signal<FriendRequest[]>([]);
   friendSearch = '';
   profileMessage = '';
+  friendsMessage = '';
   isSavingAvatar = false;
   isDeletingAccount = false;
+  isLoadingFriends = false;
+  isLoadingRequests = false;
   accountMessage = '';
   lessons: LessonItem[] = [];
   classes: ClassItem[] = [];
 
   ngOnInit(): void { this.loadProfile(); }
 
-  setActiveTab(tab: ProfileTab): void { this.activeTab = tab; }
+  setActiveTab(tab: ProfileTab): void {
+    this.activeTab = tab;
+    if (tab === 'friends') this.loadFriends();
+  }
+
+  setFriendsTab(tab: FriendsTab): void {
+    this.activeFriendsTab = tab;
+    if (tab === 'friends') this.loadFriends(); else this.loadFriendRequests();
+  }
 
   selectAvatar(avatarKey: string): void {
     if (this.isSavingAvatar || this.profile()?.avatarKey === avatarKey) return;
     this.isSavingAvatar = true;
     this.profileMessage = '';
     this.profileService.updateAvatar(avatarKey).subscribe({
-      next: ({ profile }) => {
-        this.profile.set(profile);
-        this.isSavingAvatar = false;
-        this.profileMessage = 'Avatar updated.';
-      },
+      next: ({ profile }) => { this.profile.set(profile); this.isSavingAvatar = false; this.profileMessage = 'Avatar updated.'; },
       error: (error) => { this.isSavingAvatar = false; this.profileMessage = error.error?.message || 'Avatar could not be updated.'; }
     });
   }
 
   findProfile(): void {
     const code = this.friendSearch.trim();
-    if (!/^1\d{7}$/.test(code)) {
-      this.profileMessage = 'Enter an eight-digit PC friend code beginning with 1.';
-      return;
-    }
+    if (!/^1\d{7}$/.test(code)) { this.profileMessage = 'Enter an eight-digit PC friend code beginning with 1.'; return; }
     this.router.navigate(['/profiles', code]);
+  }
+
+  acceptRequest(requestId: number): void {
+    this.friendsMessage = '';
+    this.profileService.acceptFriendRequest(requestId).subscribe({
+      next: ({ message }) => { this.friendsMessage = message; this.loadFriendRequests(); this.loadFriends(); },
+      error: (error) => this.friendsMessage = error.error?.message || 'Friend request could not be accepted.'
+    });
+  }
+
+  declineRequest(requestId: number): void {
+    this.friendsMessage = '';
+    this.profileService.removeFriendRequest(requestId).subscribe({
+      next: ({ message }) => { this.friendsMessage = message; this.loadFriendRequests(); },
+      error: (error) => this.friendsMessage = error.error?.message || 'Friend request could not be removed.'
+    });
+  }
+
+  cancelRequest(requestId: number): void { this.declineRequest(requestId); }
+
+  removeFriend(friend: FriendSummary): void {
+    if (!window.confirm(`Remove ${friend.displayName} from your friends?`)) return;
+    this.friendsMessage = '';
+    this.profileService.removeFriend(friend.friendCode).subscribe({
+      next: ({ message }) => { this.friendsMessage = message; this.loadFriends(); },
+      error: (error) => this.friendsMessage = error.error?.message || 'Friend could not be removed.'
+    });
   }
 
   leaveClass(classId: number): void { this.classes = this.classes.filter((item) => item.id !== classId); }
@@ -76,8 +112,24 @@ export class ProfileComponent implements OnInit {
 
   private loadProfile(): void {
     this.profileService.getMyProfile().subscribe({
-      next: ({ profile }) => { this.profile.set(profile); },
-      error: (error) => { this.profileMessage = error.error?.message || 'Profile could not be loaded.'; }
+      next: ({ profile }) => this.profile.set(profile),
+      error: (error) => this.profileMessage = error.error?.message || 'Profile could not be loaded.'
+    });
+  }
+
+  private loadFriends(): void {
+    this.isLoadingFriends = true;
+    this.profileService.getFriends().subscribe({
+      next: ({ friends }) => { this.friends.set(friends); this.isLoadingFriends = false; },
+      error: (error) => { this.friendsMessage = error.error?.message || 'Friends could not be loaded.'; this.isLoadingFriends = false; }
+    });
+  }
+
+  private loadFriendRequests(): void {
+    this.isLoadingRequests = true;
+    this.profileService.getFriendRequests().subscribe({
+      next: ({ incoming, outgoing }) => { this.incomingRequests.set(incoming); this.outgoingRequests.set(outgoing); this.isLoadingRequests = false; },
+      error: (error) => { this.friendsMessage = error.error?.message || 'Friend requests could not be loaded.'; this.isLoadingRequests = false; }
     });
   }
 }
