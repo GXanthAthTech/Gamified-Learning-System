@@ -33,7 +33,10 @@ export class PublicProfileComponent implements OnInit {
         this.cdr.markForCheck();
       },
       error: (error) => {
-        this.friendMessage = error.error?.message || 'Friend request could not be sent.';
+        console.error('[PublicProfile] friend request subscription error', error);
+        const debugSuffix = error?.error?.debugId ? ` (debug: ${error.error.debugId})` : '';
+        const statusSuffix = error?.status ? ` [HTTP ${error.status}]` : '';
+        this.friendMessage = `${error?.error?.message || 'Friend request could not be sent.'}${statusSuffix}${debugSuffix}`;
         this.isUpdatingFriend = false;
         this.cdr.markForCheck();
       }

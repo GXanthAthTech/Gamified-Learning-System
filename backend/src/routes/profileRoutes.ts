@@ -67,6 +67,26 @@ async function loadProfile(userId: number) {
   return mapProfile(userResult.rows[0], achievementResult.rows);
 }
 
+
+async function ensureFriendshipsSchema(): Promise<void> {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS friendships (
+      id SERIAL PRIMARY KEY,
+      requester_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      addressee_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted')),
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CHECK (requester_user_id <> addressee_user_id)
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_friendships_pair
+      ON friendships (LEAST(requester_user_id, addressee_user_id), GREATEST(requester_user_id, addressee_user_id));
+    CREATE INDEX IF NOT EXISTS idx_friendships_requester ON friendships(requester_user_id);
+    CREATE INDEX IF NOT EXISTS idx_friendships_addressee ON friendships(addressee_user_id);
+  `);
+}
+
 function mapFriend(row: any) {
   const experiencePoints = Number(row.experience_points || 0);
   return {
@@ -151,36 +171,99 @@ router.get('/me/friend-requests', async (req: AuthenticatedRequest, res: Respons
 });
 
 router.post('/me/friend-requests', async (req: AuthenticatedRequest, res: Response) => {
+  const requestId = Math.random().toString(36).slice(2, 9);
+  const startedAt = Date.now();
+  const viewerId = Number(req.user!.id);
+  const friendCode = String(req.body?.friendCode || '').trim();
+
+  console.info(`[FriendRequest:${requestId}] START`, {
+    viewerId,
+    friendCode,
+    origin: req.headers.origin,
+    host: req.headers.host,
+    forwardedHost: req.headers['x-forwarded-host'],
+    forwardedProto: req.headers['x-forwarded-proto'],
+    contentType: req.headers['content-type']
+  });
+
   try {
-    const friendCode = String(req.body?.friendCode || '').trim();
-    if (!/^1\d{7}$/.test(friendCode)) return res.status(400).json({ message: 'Friend codes must contain eight digits and begin with 1.' });
-    const target = await pool.query('SELECT id, display_name FROM users WHERE friend_code = $1', [friendCode]);
+    if (!/^1\d{7}$/.test(friendCode)) {
+      console.warn(`[FriendRequest:${requestId}] invalid friend code`, friendCode);
+      return res.status(400).json({ message: 'Friend codes must contain eight digits and begin with 1.' });
+    }
+
+    // Railway deployments can occasionally be running against a database that was
+    // created before the friendship migration was added. Make this endpoint
+    // self-healing instead of returning an opaque 500 when that table is absent.
+    console.info(`[FriendRequest:${requestId}] ensuring friendship schema`);
+    await ensureFriendshipsSchema();
+    console.info(`[FriendRequest:${requestId}] friendship schema ready`, { elapsedMs: Date.now() - startedAt });
+
+    console.info(`[FriendRequest:${requestId}] looking up target`, { friendCode });
+    const target = await pool.query('SELECT id, display_name FROM users WHERE friend_code = $1 LIMIT 1', [friendCode]);
+    console.info(`[FriendRequest:${requestId}] target lookup complete`, { rows: target.rows.length, elapsedMs: Date.now() - startedAt });
+
     if (!target.rows.length) return res.status(404).json({ message: 'No user was found with that friend code.' });
     const targetId = Number(target.rows[0].id);
-    if (targetId === req.user!.id) return res.status(400).json({ message: 'You cannot add yourself as a friend.' });
+    if (targetId === viewerId) return res.status(400).json({ message: 'You cannot add yourself as a friend.' });
 
+    console.info(`[FriendRequest:${requestId}] checking existing relationship`, { viewerId, targetId });
     const existing = await pool.query(
       `SELECT id, requester_user_id, addressee_user_id, status FROM friendships
        WHERE LEAST(requester_user_id, addressee_user_id) = LEAST($1, $2)
-         AND GREATEST(requester_user_id, addressee_user_id) = GREATEST($1, $2)`,
-      [req.user!.id, targetId]
+         AND GREATEST(requester_user_id, addressee_user_id) = GREATEST($1, $2)
+       LIMIT 1`,
+      [viewerId, targetId]
     );
+
     if (existing.rows.length) {
       const friendship = existing.rows[0];
+      console.info(`[FriendRequest:${requestId}] existing relationship found`, {
+        relationshipId: friendship.id,
+        requesterUserId: friendship.requester_user_id,
+        addresseeUserId: friendship.addressee_user_id,
+        status: friendship.status
+      });
       if (friendship.status === 'accepted') return res.status(409).json({ message: 'You are already friends.' });
-      if (Number(friendship.requester_user_id) === req.user!.id) return res.status(409).json({ message: 'A friend request has already been sent.' });
+      if (Number(friendship.requester_user_id) === viewerId) return res.status(409).json({ message: 'A friend request has already been sent.' });
+
       await pool.query(`UPDATE friendships SET status = 'accepted', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [friendship.id]);
+      console.info(`[FriendRequest:${requestId}] reciprocal request auto-accepted`, { elapsedMs: Date.now() - startedAt });
       return res.json({ message: `You and ${target.rows[0].display_name} are now friends.` });
     }
 
-    await pool.query(
-      `INSERT INTO friendships (requester_user_id, addressee_user_id) VALUES ($1, $2)`,
-      [req.user!.id, targetId]
+    console.info(`[FriendRequest:${requestId}] inserting pending relationship`, { viewerId, targetId });
+    const inserted = await pool.query(
+      `INSERT INTO friendships (requester_user_id, addressee_user_id)
+       VALUES ($1, $2)
+       RETURNING id, status, created_at`,
+      [viewerId, targetId]
     );
+    console.info(`[FriendRequest:${requestId}] SUCCESS`, {
+      relationshipId: inserted.rows[0]?.id,
+      status: inserted.rows[0]?.status,
+      elapsedMs: Date.now() - startedAt
+    });
     return res.status(201).json({ message: `Friend request sent to ${target.rows[0].display_name}.` });
-  } catch (error) {
-    console.error('Send friend request error:', error);
-    return res.status(500).json({ message: 'Friend request could not be sent.' });
+  } catch (error: any) {
+    console.error(`[FriendRequest:${requestId}] FAILED`, {
+      elapsedMs: Date.now() - startedAt,
+      viewerId,
+      friendCode,
+      name: error?.name,
+      message: error?.message,
+      code: error?.code,
+      detail: error?.detail,
+      constraint: error?.constraint,
+      table: error?.table,
+      column: error?.column,
+      stack: error?.stack
+    });
+    return res.status(500).json({
+      message: 'Friend request could not be sent.',
+      debugId: requestId,
+      databaseCode: error?.code || undefined
+    });
   }
 });
 

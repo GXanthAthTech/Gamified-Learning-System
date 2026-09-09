@@ -72,7 +72,38 @@ export class ProfileService {
   }
 
   sendFriendRequest(friendCode: string): Observable<{ message: string }> {
-    return this.http.post<{ message: string }>(`${this.baseUrl}/me/friend-requests`, { friendCode }, { headers: this.authHeaders() });
+    const code = String(friendCode || '').trim();
+    const url = `${this.baseUrl}/me/friend-requests`;
+    const startedAt = performance.now();
+    console.info('[FriendRequest] POST', {
+      url,
+      friendCode: code,
+      tokenPresent: this.hasToken(),
+      frontendOrigin: window.location.origin
+    });
+
+    return this.http
+      .post<{ message: string }>(url, { friendCode: code }, { headers: this.authHeaders() })
+      .pipe(
+        timeout(12000),
+        tap({
+          next: (body) => console.info('[FriendRequest] SUCCESS', {
+            elapsedMs: Math.round(performance.now() - startedAt),
+            friendCode: code,
+            body
+          }),
+          error: (error) => console.error('[FriendRequest] FAILED', {
+            elapsedMs: Math.round(performance.now() - startedAt),
+            friendCode: code,
+            url,
+            name: error?.name,
+            status: error?.status,
+            statusText: error?.statusText,
+            message: error?.message,
+            responseBody: error?.error
+          })
+        })
+      );
   }
 
   acceptFriendRequest(requestId: number): Observable<{ message: string }> {
