@@ -68,24 +68,6 @@ async function loadProfile(userId: number) {
 }
 
 
-async function ensureFriendshipsSchema(): Promise<void> {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS friendships (
-      id SERIAL PRIMARY KEY,
-      requester_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      addressee_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted')),
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      CHECK (requester_user_id <> addressee_user_id)
-    );
-
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_friendships_pair
-      ON friendships (LEAST(requester_user_id, addressee_user_id), GREATEST(requester_user_id, addressee_user_id));
-    CREATE INDEX IF NOT EXISTS idx_friendships_requester ON friendships(requester_user_id);
-    CREATE INDEX IF NOT EXISTS idx_friendships_addressee ON friendships(addressee_user_id);
-  `);
-}
 
 function mapFriend(row: any) {
   const experiencePoints = Number(row.experience_points || 0);
@@ -133,7 +115,7 @@ router.get('/me/friends', async (req: AuthenticatedRequest, res: Response) => {
     const result = await pool.query(
       `SELECT u.display_name, u.friend_code, u.avatar_key, u.experience_points,
               CASE WHEN u.last_lesson_date IS NULL OR u.last_lesson_date < CURRENT_DATE - 1 THEN 0 ELSE u.current_streak END AS current_streak_value
-       FROM friendships f
+       FROM friend_relationships f
        JOIN users u ON u.id = CASE WHEN f.requester_user_id = $1 THEN f.addressee_user_id ELSE f.requester_user_id END
        WHERE (f.requester_user_id = $1 OR f.addressee_user_id = $1) AND f.status = 'accepted'
        ORDER BY LOWER(u.display_name), u.friend_code`,
@@ -152,13 +134,13 @@ router.get('/me/friend-requests', async (req: AuthenticatedRequest, res: Respons
       pool.query(
         `SELECT f.id, f.created_at, u.display_name, u.friend_code, u.avatar_key, u.experience_points,
                 CASE WHEN u.last_lesson_date IS NULL OR u.last_lesson_date < CURRENT_DATE - 1 THEN 0 ELSE u.current_streak END AS current_streak_value
-         FROM friendships f JOIN users u ON u.id = f.requester_user_id
+         FROM friend_relationships f JOIN users u ON u.id = f.requester_user_id
          WHERE f.addressee_user_id = $1 AND f.status = 'pending'
          ORDER BY f.created_at DESC`, [req.user!.id]),
       pool.query(
         `SELECT f.id, f.created_at, u.display_name, u.friend_code, u.avatar_key, u.experience_points,
                 CASE WHEN u.last_lesson_date IS NULL OR u.last_lesson_date < CURRENT_DATE - 1 THEN 0 ELSE u.current_streak END AS current_streak_value
-         FROM friendships f JOIN users u ON u.id = f.addressee_user_id
+         FROM friend_relationships f JOIN users u ON u.id = f.addressee_user_id
          WHERE f.requester_user_id = $1 AND f.status = 'pending'
          ORDER BY f.created_at DESC`, [req.user!.id])
     ]);
@@ -192,13 +174,6 @@ router.post('/me/friend-requests', async (req: AuthenticatedRequest, res: Respon
       return res.status(400).json({ message: 'Friend codes must contain eight digits and begin with 1.' });
     }
 
-    // Railway deployments can occasionally be running against a database that was
-    // created before the friendship migration was added. Make this endpoint
-    // self-healing instead of returning an opaque 500 when that table is absent.
-    console.info(`[FriendRequest:${requestId}] ensuring friendship schema`);
-    await ensureFriendshipsSchema();
-    console.info(`[FriendRequest:${requestId}] friendship schema ready`, { elapsedMs: Date.now() - startedAt });
-
     console.info(`[FriendRequest:${requestId}] looking up target`, { friendCode });
     const target = await pool.query('SELECT id, display_name FROM users WHERE friend_code = $1 LIMIT 1', [friendCode]);
     console.info(`[FriendRequest:${requestId}] target lookup complete`, { rows: target.rows.length, elapsedMs: Date.now() - startedAt });
@@ -209,9 +184,9 @@ router.post('/me/friend-requests', async (req: AuthenticatedRequest, res: Respon
 
     console.info(`[FriendRequest:${requestId}] checking existing relationship`, { viewerId, targetId });
     const existing = await pool.query(
-      `SELECT id, requester_user_id, addressee_user_id, status FROM friendships
-       WHERE LEAST(requester_user_id, addressee_user_id) = LEAST($1, $2)
-         AND GREATEST(requester_user_id, addressee_user_id) = GREATEST($1, $2)
+      `SELECT id, requester_user_id, addressee_user_id, status FROM friend_relationships
+       WHERE (requester_user_id = $1 AND addressee_user_id = $2)
+          OR (requester_user_id = $2 AND addressee_user_id = $1)
        LIMIT 1`,
       [viewerId, targetId]
     );
@@ -227,14 +202,14 @@ router.post('/me/friend-requests', async (req: AuthenticatedRequest, res: Respon
       if (friendship.status === 'accepted') return res.status(409).json({ message: 'You are already friends.' });
       if (Number(friendship.requester_user_id) === viewerId) return res.status(409).json({ message: 'A friend request has already been sent.' });
 
-      await pool.query(`UPDATE friendships SET status = 'accepted', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [friendship.id]);
+      await pool.query(`UPDATE friend_relationships SET status = 'accepted', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [friendship.id]);
       console.info(`[FriendRequest:${requestId}] reciprocal request auto-accepted`, { elapsedMs: Date.now() - startedAt });
       return res.json({ message: `You and ${target.rows[0].display_name} are now friends.` });
     }
 
     console.info(`[FriendRequest:${requestId}] inserting pending relationship`, { viewerId, targetId });
     const inserted = await pool.query(
-      `INSERT INTO friendships (requester_user_id, addressee_user_id)
+      `INSERT INTO friend_relationships (requester_user_id, addressee_user_id)
        VALUES ($1, $2)
        RETURNING id, status, created_at`,
       [viewerId, targetId]
@@ -270,7 +245,7 @@ router.post('/me/friend-requests', async (req: AuthenticatedRequest, res: Respon
 router.post('/me/friend-requests/:requestId/accept', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const result = await pool.query(
-      `UPDATE friendships SET status = 'accepted', updated_at = CURRENT_TIMESTAMP
+      `UPDATE friend_relationships SET status = 'accepted', updated_at = CURRENT_TIMESTAMP
        WHERE id = $1 AND addressee_user_id = $2 AND status = 'pending' RETURNING id`,
       [Number(req.params.requestId), req.user!.id]
     );
@@ -285,7 +260,7 @@ router.post('/me/friend-requests/:requestId/accept', async (req: AuthenticatedRe
 router.delete('/me/friend-requests/:requestId', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const result = await pool.query(
-      `DELETE FROM friendships WHERE id = $1 AND status = 'pending'
+      `DELETE FROM friend_relationships WHERE id = $1 AND status = 'pending'
        AND (requester_user_id = $2 OR addressee_user_id = $2) RETURNING id`,
       [Number(req.params.requestId), req.user!.id]
     );
@@ -302,7 +277,7 @@ router.delete('/me/friends/:friendCode', async (req: AuthenticatedRequest, res: 
     const target = await pool.query('SELECT id FROM users WHERE friend_code = $1', [req.params.friendCode]);
     if (!target.rows.length) return res.status(404).json({ message: 'Friend not found.' });
     const result = await pool.query(
-      `DELETE FROM friendships WHERE status = 'accepted'
+      `DELETE FROM friend_relationships WHERE status = 'accepted'
        AND ((requester_user_id = $1 AND addressee_user_id = $2) OR (requester_user_id = $2 AND addressee_user_id = $1)) RETURNING id`,
       [req.user!.id, target.rows[0].id]
     );
@@ -380,7 +355,7 @@ router.get('/:friendCode', async (req: AuthenticatedRequest, res: Response) => {
         console.info(`[ProfileSearch:${requestId}] querying friendship`, { viewerId, targetId });
         const friendship = await pool.query(
           `SELECT requester_user_id, status
-           FROM friendships
+           FROM friend_relationships
            WHERE (requester_user_id = $1 AND addressee_user_id = $2)
               OR (requester_user_id = $2 AND addressee_user_id = $1)
            LIMIT 1`,

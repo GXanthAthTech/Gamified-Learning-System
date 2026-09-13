@@ -109,20 +109,26 @@ export async function initDb(): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS idx_user_achievements_user ON user_achievements(user_id);
 
-    CREATE TABLE IF NOT EXISTS friendships (
+    -- Use a dedicated canonical relationship table. This intentionally avoids
+    -- depending on any partially-created legacy `friendships` table that may
+    -- exist in an older Railway database.
+    CREATE TABLE IF NOT EXISTS friend_relationships (
       id SERIAL PRIMARY KEY,
       requester_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       addressee_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted')),
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      CHECK (requester_user_id <> addressee_user_id)
+      CHECK (requester_user_id <> addressee_user_id),
+      UNIQUE (requester_user_id, addressee_user_id)
     );
 
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_friendships_pair
-      ON friendships (LEAST(requester_user_id, addressee_user_id), GREATEST(requester_user_id, addressee_user_id));
-    CREATE INDEX IF NOT EXISTS idx_friendships_requester ON friendships(requester_user_id);
-    CREATE INDEX IF NOT EXISTS idx_friendships_addressee ON friendships(addressee_user_id);
+    CREATE INDEX IF NOT EXISTS idx_friend_relationships_requester
+      ON friend_relationships(requester_user_id);
+    CREATE INDEX IF NOT EXISTS idx_friend_relationships_addressee
+      ON friend_relationships(addressee_user_id);
+    CREATE INDEX IF NOT EXISTS idx_friend_relationships_status
+      ON friend_relationships(status);
 
   `);
 
