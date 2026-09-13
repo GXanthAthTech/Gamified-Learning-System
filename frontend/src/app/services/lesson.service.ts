@@ -14,7 +14,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class LessonService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiUrl}/api/lessons`;
+  private readonly baseUrl = `${environment.apiUrl.replace(/\/$/, '')}/api/lessons`;
 
   listLessons(): Observable<{ lessons: LessonSummary[] }> {
     return this.http.get<{ lessons: LessonSummary[] }>(this.baseUrl, {
@@ -56,7 +56,11 @@ export class LessonService {
     });
   }
 
-  submitAttempt(id: number, answers: number[], durationSeconds: number): Observable<{ message: string; result: LessonResult }> {
+  submitAttempt(
+    id: number,
+    answers: number[],
+    durationSeconds: number
+  ): Observable<{ message: string; result: LessonResult }> {
     return this.http.post<{ message: string; result: LessonResult }>(
       `${this.baseUrl}/${id}/attempts`,
       { answers, durationSeconds },

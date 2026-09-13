@@ -43,6 +43,9 @@ export async function initDb(): Promise<void> {
       estimated_minutes INTEGER NOT NULL CHECK (estimated_minutes > 0),
       max_attempts INTEGER NOT NULL DEFAULT 1 CHECK (max_attempts > 0),
       status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'archived')),
+      lesson_type VARCHAR(20) NOT NULL DEFAULT 'quiz' CHECK (lesson_type IN ('quiz', 'guided')),
+      content TEXT NOT NULL DEFAULT '',
+      time_limit_minutes INTEGER CHECK (time_limit_minutes IS NULL OR time_limit_minutes > 0),
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
@@ -204,6 +207,15 @@ export async function initDb(): Promise<void> {
 
     ALTER TABLE lessons
     ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+    ALTER TABLE lessons
+    ADD COLUMN IF NOT EXISTS lesson_type VARCHAR(20) NOT NULL DEFAULT 'quiz';
+
+    ALTER TABLE lessons
+    ADD COLUMN IF NOT EXISTS content TEXT NOT NULL DEFAULT '';
+
+    ALTER TABLE lessons
+    ADD COLUMN IF NOT EXISTS time_limit_minutes INTEGER;
   `);
 
   await pool.query(`
@@ -212,6 +224,21 @@ export async function initDb(): Promise<void> {
     ALTER TABLE lessons ALTER COLUMN status SET DEFAULT 'active';
     ALTER TABLE lessons
       ADD CONSTRAINT lessons_status_check CHECK (status IN ('active', 'archived'));
+  `);
+
+  await pool.query(`
+    ALTER TABLE lessons DROP CONSTRAINT IF EXISTS lessons_lesson_type_check;
+    UPDATE lessons SET lesson_type = 'quiz' WHERE lesson_type IS NULL OR lesson_type NOT IN ('quiz', 'guided');
+    ALTER TABLE lessons ALTER COLUMN lesson_type SET DEFAULT 'quiz';
+    ALTER TABLE lessons ALTER COLUMN lesson_type SET NOT NULL;
+    ALTER TABLE lessons
+      ADD CONSTRAINT lessons_lesson_type_check CHECK (lesson_type IN ('quiz', 'guided'));
+  `);
+
+  await pool.query(`
+    ALTER TABLE lessons DROP CONSTRAINT IF EXISTS lessons_time_limit_minutes_check;
+    ALTER TABLE lessons
+      ADD CONSTRAINT lessons_time_limit_minutes_check CHECK (time_limit_minutes IS NULL OR time_limit_minutes > 0);
   `);
 
   const hasPasswordHashColumn = await columnExists('password_hash');

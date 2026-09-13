@@ -17,6 +17,9 @@ type LessonInput = {
   description?: string;
   estimatedMinutes?: number;
   maxAttempts?: number;
+  lessonType?: 'quiz' | 'guided';
+  content?: string;
+  timeLimitMinutes?: number | null;
   questions?: QuizQuestionInput[];
 };
 
@@ -31,6 +34,10 @@ function validateLesson(input: LessonInput): string[] {
   if (input.description && input.description.length > 2000) errors.push('Lesson description must be 2,000 characters or fewer.');
   if (!Number.isInteger(input.estimatedMinutes) || Number(input.estimatedMinutes) < 1) errors.push('estimatedMinutes must be a whole number greater than zero.');
   if (!Number.isInteger(input.maxAttempts) || Number(input.maxAttempts) < 1 || Number(input.maxAttempts) > 20) errors.push('maxAttempts must be a whole number between 1 and 20.');
+  if (input.lessonType !== undefined && !['quiz', 'guided'].includes(input.lessonType)) errors.push('lessonType must be quiz or guided.');
+  if (input.content && input.content.length > 12000) errors.push('Lesson content must be 12,000 characters or fewer.');
+  if (input.lessonType === 'guided' && !input.content?.trim()) errors.push('Guided lessons must include teaching content.');
+  if (input.timeLimitMinutes !== undefined && input.timeLimitMinutes !== null && (!Number.isInteger(input.timeLimitMinutes) || Number(input.timeLimitMinutes) < 1 || Number(input.timeLimitMinutes) > 180)) errors.push('timeLimitMinutes must be a whole number between 1 and 180.');
   if (!Array.isArray(input.questions) || input.questions.length === 0) {
     errors.push('At least one quiz question is required.');
     return errors;
@@ -128,7 +135,7 @@ router.get('/dashboard-summary', async (req: AuthenticatedRequest, res: Response
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const result = await pool.query(
-      `SELECT l.id, l.title, l.description, l.estimated_minutes, l.max_attempts, l.status, l.created_at, l.updated_at,
+      `SELECT l.id, l.title, l.description, l.estimated_minutes, l.max_attempts, l.status, l.lesson_type, l.content, l.time_limit_minutes, l.created_at, l.updated_at,
               (SELECT COUNT(*)::int FROM lesson_questions q WHERE q.lesson_id = l.id) AS question_count,
               COUNT(a.id)::int AS attempts_used,
               MAX(a.score)::int AS best_score,
@@ -143,7 +150,8 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     );
     return res.json({ lessons: result.rows.map((row) => ({
       id: row.id, title: row.title, description: row.description,
-      estimatedMinutes: row.estimated_minutes, maxAttempts: row.max_attempts, status: row.status, questionCount: row.question_count,
+      estimatedMinutes: row.estimated_minutes, maxAttempts: row.max_attempts, status: row.status,
+      lessonType: row.lesson_type || 'quiz', content: row.content || '', timeLimitMinutes: row.time_limit_minutes, questionCount: row.question_count,
       attemptsUsed: row.attempts_used, attemptsRemaining: Math.max(0, row.max_attempts - row.attempts_used),
       bestScore: row.best_score, totalPoints: row.total_points, bestPercentage: row.best_percentage,
       createdAt: row.created_at, updatedAt: row.updated_at
@@ -159,7 +167,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
   if (!Number.isInteger(lessonId)) return res.status(400).json({ message: 'Invalid lesson id.' });
   try {
     const lessonResult = await pool.query(
-      `SELECT l.id, l.title, l.description, l.estimated_minutes, l.max_attempts, l.status, l.created_at, l.updated_at,
+      `SELECT l.id, l.title, l.description, l.estimated_minutes, l.max_attempts, l.status, l.lesson_type, l.content, l.time_limit_minutes, l.created_at, l.updated_at,
               (SELECT COUNT(*)::int FROM lesson_questions q WHERE q.lesson_id = l.id) AS question_count,
               COUNT(a.id)::int AS attempts_used,
               MAX(a.score)::int AS best_score,
@@ -182,7 +190,8 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
     const lesson = lessonResult.rows[0];
     return res.json({ lesson: {
       id: lesson.id, title: lesson.title, description: lesson.description,
-      estimatedMinutes: lesson.estimated_minutes, maxAttempts: lesson.max_attempts, status: lesson.status, questionCount: questionsResult.rows.length === 0 ? 0 : questionMap.size,
+      estimatedMinutes: lesson.estimated_minutes, maxAttempts: lesson.max_attempts, status: lesson.status,
+      lessonType: lesson.lesson_type || 'quiz', content: lesson.content || '', timeLimitMinutes: lesson.time_limit_minutes, questionCount: questionsResult.rows.length === 0 ? 0 : questionMap.size,
       attemptsUsed: lesson.attempts_used, attemptsRemaining: Math.max(0, lesson.max_attempts - lesson.attempts_used),
       bestScore: lesson.best_score, bestPercentage: lesson.best_percentage,
       createdAt: lesson.created_at, updatedAt: lesson.updated_at, questions: Array.from(questionMap.values())
@@ -370,9 +379,10 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     await client.query('BEGIN');
     const lessonResult = await client.query(
-      `INSERT INTO lessons (owner_user_id, title, description, estimated_minutes, max_attempts)
-       VALUES ($1,$2,$3,$4,$5) RETURNING id,title,description,estimated_minutes,max_attempts,status,created_at,updated_at`,
-      [req.user!.id, input.title!.trim(), input.description?.trim() || '', input.estimatedMinutes, input.maxAttempts]);
+      `INSERT INTO lessons (owner_user_id, title, description, estimated_minutes, max_attempts, lesson_type, content, time_limit_minutes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       RETURNING id,title,description,estimated_minutes,max_attempts,status,lesson_type,content,time_limit_minutes,created_at,updated_at`,
+      [req.user!.id, input.title!.trim(), input.description?.trim() || '', input.estimatedMinutes, input.maxAttempts, input.lessonType || 'quiz', input.content?.trim() || '', input.timeLimitMinutes ?? null]);
     const lessonId = lessonResult.rows[0].id;
     for (let questionIndex = 0; questionIndex < input.questions!.length; questionIndex += 1) {
       const question = input.questions![questionIndex];
@@ -388,7 +398,8 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
     const row = lessonResult.rows[0];
     return res.status(201).json({ message: 'Lesson uploaded successfully.', lesson: {
       id: row.id, title: row.title, description: row.description, estimatedMinutes: row.estimated_minutes,
-      maxAttempts: row.max_attempts, status: row.status, questionCount: input.questions!.length, attemptsUsed: 0, attemptsRemaining: row.max_attempts,
+      maxAttempts: row.max_attempts, status: row.status, lessonType: row.lesson_type || 'quiz', content: row.content || '',
+      timeLimitMinutes: row.time_limit_minutes, questionCount: input.questions!.length, attemptsUsed: 0, attemptsRemaining: row.max_attempts,
       bestScore: null, totalPoints: null, bestPercentage: null, createdAt: row.created_at, updatedAt: row.updated_at
     }});
   } catch (error) {
