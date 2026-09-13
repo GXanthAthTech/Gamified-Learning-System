@@ -1,8 +1,8 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AssignableLesson, StudentRecord, StudentTrackingData } from '../models/teacher.model';
 import { environment } from '../../environments/environment';
+import { AssignableLesson, StudentRecord, StudentTrackingData } from '../models/teacher.model';
 
 @Injectable({ providedIn: 'root' })
 export class TeacherService {

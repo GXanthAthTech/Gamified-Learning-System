@@ -79,7 +79,7 @@ router.post('/register', async (req, res) => {
       `
         INSERT INTO users (display_name, email, password_hash, accepted_eula)
         VALUES ($1, $2, $3, $4)
-        RETURNING id, display_name, email;
+        RETURNING id, display_name, email, account_type;
       `,
       [cleanDisplayName, cleanEmail, passwordHash, true]
     );

@@ -1,0 +1,22 @@
+<main class="daily-page">
+  <header class="daily-header"><p class="eyebrow">Daily competition</p><h1>Friend Challenge</h1><p>Compete with your friends on points earned today and the fastest lesson clears. Rankings restart each day.</p></header>
+  <p class="status" *ngIf="loading()">Loading today's rankings...</p><p class="status error" *ngIf="message()">{{ message() }}</p>
+
+  <div class="board-grid" *ngIf="!loading() && !message()">
+    <section class="leaderboard-card">
+      <div class="board-heading"><div><span class="board-icon">★</span><div><p class="eyebrow">Today's points</p><h2>Points Sprint</h2></div></div><span class="reset-label">Resets daily</span></div>
+      <p class="empty" *ngIf="points().length === 0">No points have been earned by you or your friends today yet.</p>
+      <a class="rank-row" *ngFor="let entry of points(); let position = index" [class.me]="entry.isCurrentUser" [routerLink]="['/profiles', entry.friendCode]">
+        <strong class="rank">{{ position + 1 }}</strong><img [src]="profileService.avatarUrl(entry.avatarKey)" alt=""><div class="person"><strong>{{ entry.displayName }} <small *ngIf="entry.isCurrentUser">You</small></strong><span>{{ entry.attempts }} {{ entry.attempts === 1 ? 'attempt' : 'attempts' }} today</span></div><div class="score"><strong>{{ entry.pointsEarned }}</strong><span>points</span></div>
+      </a>
+    </section>
+
+    <section class="leaderboard-card">
+      <div class="board-heading"><div><span class="board-icon">⚡</span><div><p class="eyebrow">Today's clears</p><h2>Speed Run</h2></div></div><span class="reset-label">Fastest first</span></div>
+      <p class="empty" *ngIf="fastestClears().length === 0">No timed lesson clears have been recorded by you or your friends today yet.</p>
+      <a class="rank-row speed-row" *ngFor="let entry of fastestClears(); let position = index" [class.me]="entry.isCurrentUser" [routerLink]="['/profiles', entry.friendCode]">
+        <strong class="rank">{{ position + 1 }}</strong><img [src]="profileService.avatarUrl(entry.avatarKey)" alt=""><div class="person"><strong>{{ entry.displayName }} <small *ngIf="entry.isCurrentUser">You</small></strong><span>{{ entry.lessonTitle }} · {{ entry.percentage }}%</span></div><div class="score"><strong>{{ formatDuration(entry.durationSeconds) }}</strong><span>clear time</span></div>
+      </a>
+    </section>
+  </div>
+</main>

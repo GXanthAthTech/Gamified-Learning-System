@@ -1,5 +1,4 @@
 export type LessonStatus = 'active' | 'archived';
-export type LessonType = 'quiz' | 'guided';
 
 export interface LessonSummary {
   id: number;
@@ -7,9 +6,6 @@ export interface LessonSummary {
   description: string;
   estimatedMinutes: number;
   maxAttempts: number;
-  lessonType: LessonType;
-  content: string | null;
-  timeLimitMinutes: number | null;
   status: LessonStatus;
   questionCount: number;
   attemptsUsed: number;
@@ -40,9 +36,6 @@ export interface LessonUpload {
   description: string;
   estimatedMinutes: number;
   maxAttempts: number;
-  lessonType?: LessonType;
-  content?: string | null;
-  timeLimitMinutes?: number | null;
   questions: QuizQuestion[];
 }
 
@@ -62,6 +55,7 @@ export interface LessonResult {
   percentage: number;
   grade: string;
   completedAt: string;
+  durationSeconds: number;
   attemptsUsed: number;
   attemptsRemaining: number;
   passed: boolean;
@@ -86,12 +80,4 @@ export interface DashboardSummary {
   currentStreak: number;
   longestStreak: number;
   achievementCount: number;
-}
-
-export interface AttemptSession {
-  id: number;
-  attemptNumber: number;
-  startedAt: string;
-  expiresAt: string;
-  remainingSeconds: number;
 }

@@ -191,6 +191,11 @@ export async function initDb(): Promise<void> {
   `);
 
   await pool.query(`
+    ALTER TABLE lesson_attempts
+    ADD COLUMN IF NOT EXISTS duration_seconds INTEGER;
+  `);
+
+  await pool.query(`
     ALTER TABLE lessons
     ADD COLUMN IF NOT EXISTS max_attempts INTEGER NOT NULL DEFAULT 1;
 
