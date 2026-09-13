@@ -110,7 +110,7 @@ export async function initDb(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_user_achievements_user ON user_achievements(user_id);
 
     -- Use a dedicated canonical relationship table. This intentionally avoids
-    -- depending on any partially-created legacy `friendships` table that may
+    -- depending on any partially-created legacy friendships table that may
     -- exist in an older Railway database.
     CREATE TABLE IF NOT EXISTS friend_relationships (
       id SERIAL PRIMARY KEY,
