@@ -64,11 +64,51 @@ export class ProfileService {
   }
 
   getFriends(): Observable<{ friends: FriendSummary[] }> {
-    return this.http.get<{ friends: FriendSummary[] }>(`${this.baseUrl}/me/friends`, { headers: this.authHeaders() });
+    const url = `${this.baseUrl}/me/friends`;
+    const startedAt = performance.now();
+    console.info('[FriendsList] GET', { url, tokenPresent: this.hasToken() });
+    return this.http.get<{ friends: FriendSummary[] }>(url, { headers: this.authHeaders() }).pipe(
+      timeout(12000),
+      tap({
+        next: (body) => console.info('[FriendsList] SUCCESS', {
+          elapsedMs: Math.round(performance.now() - startedAt),
+          count: body.friends?.length ?? 0,
+          friends: body.friends
+        }),
+        error: (error) => console.error('[FriendsList] FAILED', {
+          elapsedMs: Math.round(performance.now() - startedAt),
+          url,
+          status: error?.status,
+          statusText: error?.statusText,
+          message: error?.message,
+          responseBody: error?.error
+        })
+      })
+    );
   }
 
   getFriendRequests(): Observable<{ incoming: FriendRequest[]; outgoing: FriendRequest[] }> {
-    return this.http.get<{ incoming: FriendRequest[]; outgoing: FriendRequest[] }>(`${this.baseUrl}/me/friend-requests`, { headers: this.authHeaders() });
+    const url = `${this.baseUrl}/me/friend-requests`;
+    const startedAt = performance.now();
+    console.info('[FriendRequests] GET', { url, tokenPresent: this.hasToken() });
+    return this.http.get<{ incoming: FriendRequest[]; outgoing: FriendRequest[] }>(url, { headers: this.authHeaders() }).pipe(
+      timeout(12000),
+      tap({
+        next: (body) => console.info('[FriendRequests] SUCCESS', {
+          elapsedMs: Math.round(performance.now() - startedAt),
+          incoming: body.incoming?.length ?? 0,
+          outgoing: body.outgoing?.length ?? 0
+        }),
+        error: (error) => console.error('[FriendRequests] FAILED', {
+          elapsedMs: Math.round(performance.now() - startedAt),
+          url,
+          status: error?.status,
+          statusText: error?.statusText,
+          message: error?.message,
+          responseBody: error?.error
+        })
+      })
+    );
   }
 
   sendFriendRequest(friendCode: string): Observable<{ message: string }> {

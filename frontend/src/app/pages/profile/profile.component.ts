@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -23,6 +23,7 @@ export class ProfileComponent implements OnInit {
   private readonly authService = inject(AuthService);
   readonly profileService = inject(ProfileService);
   private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly user = this.authService.getStoredUser();
   readonly avatarOptions = ['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4'];
@@ -131,17 +132,42 @@ export class ProfileComponent implements OnInit {
 
   private loadFriends(): void {
     this.isLoadingFriends = true;
+    this.friendsMessage = '';
+    this.cdr.detectChanges();
     this.profileService.getFriends().subscribe({
-      next: ({ friends }) => { this.friends.set(friends); this.isLoadingFriends = false; },
-      error: (error) => { this.friendsMessage = error.error?.message || 'Friends could not be loaded.'; this.isLoadingFriends = false; }
+      next: ({ friends }) => {
+        console.info('[FriendsList] rendering friends', { count: friends.length, friends });
+        this.friends.set(friends);
+        this.isLoadingFriends = false;
+        this.cdr.detectChanges();
+      },
+      error: (error) => {
+        console.error('[FriendsList] component load failed', error);
+        this.friendsMessage = error.error?.message || 'Friends could not be loaded.';
+        this.isLoadingFriends = false;
+        this.cdr.detectChanges();
+      }
     });
   }
 
   private loadFriendRequests(): void {
     this.isLoadingRequests = true;
+    this.friendsMessage = '';
+    this.cdr.detectChanges();
     this.profileService.getFriendRequests().subscribe({
-      next: ({ incoming, outgoing }) => { this.incomingRequests.set(incoming); this.outgoingRequests.set(outgoing); this.isLoadingRequests = false; },
-      error: (error) => { this.friendsMessage = error.error?.message || 'Friend requests could not be loaded.'; this.isLoadingRequests = false; }
+      next: ({ incoming, outgoing }) => {
+        console.info('[FriendRequests] rendering requests', { incoming: incoming.length, outgoing: outgoing.length });
+        this.incomingRequests.set(incoming);
+        this.outgoingRequests.set(outgoing);
+        this.isLoadingRequests = false;
+        this.cdr.detectChanges();
+      },
+      error: (error) => {
+        console.error('[FriendRequests] component load failed', error);
+        this.friendsMessage = error.error?.message || 'Friend requests could not be loaded.';
+        this.isLoadingRequests = false;
+        this.cdr.detectChanges();
+      }
     });
   }
 }
