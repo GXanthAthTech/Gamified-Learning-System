@@ -3,17 +3,29 @@
     <div class="welcome-copy-block">
       <p class="eyebrow">Dashboard</p>
       <h1>Welcome{{ user?.displayName ? ', ' + user?.displayName : '' }}</h1>
-      <p class="welcome-copy">
-        Continue learning, manage lessons, and track progress from one central workspace.
-      </p>
     </div>
 
-    <mat-card class="profile-summary">
-      <p class="profile-label">Daily streak</p>
-      <div class="streak-value"><span aria-hidden="true">🔥</span> {{ summary().currentStreak }}</div>
-      <span>{{ summary().currentStreak === 1 ? 'day' : 'days' }} in a row</span>
-      <small>Longest streak: {{ summary().longestStreak }} days</small>
-    </mat-card>
+    <div class="welcome-stats">
+      <mat-card class="profile-summary streak-summary">
+        <p class="profile-label">Daily streak</p>
+        <div class="streak-value"><span aria-hidden="true">🔥</span> {{ summary().currentStreak }}</div>
+        <span>{{ summary().currentStreak === 1 ? 'day' : 'days' }} in a row</span>
+        <small>Longest streak: {{ summary().longestStreak }} days</small>
+      </mat-card>
+
+      <mat-card class="profile-summary level-summary">
+        <p class="profile-label">Current level</p>
+        <div class="level-value">Level {{ summary().level }}</div>
+        <span>{{ summary().experiencePoints }} total XP</span>
+        <div class="xp-track" role="progressbar"
+             [attr.aria-valuenow]="summary().experienceIntoLevel"
+             aria-valuemin="0"
+             [attr.aria-valuemax]="summary().experienceRequiredForNextLevel">
+          <span [style.width.%]="(summary().experienceIntoLevel / summary().experienceRequiredForNextLevel) * 100"></span>
+        </div>
+        <small>{{ summary().experienceToNextLevel }} XP to level {{ summary().level + 1 }}</small>
+      </mat-card>
+    </div>
   </section>
 
   <section class="dashboard-grid">
@@ -38,12 +50,7 @@
       <p *ngIf="uploadMessage()" class="upload-message success-message">{{ uploadMessage() }}</p>
       <p *ngIf="uploadError()" class="upload-message error-message">{{ uploadError() }}</p>
 
-      <mat-card class="sidebar-card empty-card">
-        <h2>Favourite Lessons</h2>
-        <p>No favourite lessons yet.</p>
-      </mat-card>
-
-      <mat-card class="sidebar-card">
+      <mat-card class="sidebar-card recent-lessons-card">
         <h2>Recent Lessons</h2>
         <p *ngIf="loadingLessons()" class="empty-text">Loading lessons...</p>
         <p *ngIf="!loadingLessons() && lessons().length === 0" class="empty-text">
@@ -118,30 +125,6 @@
           <small>Overall progress</small>
         </div>
       </mat-card>
-
-      <div class="summary-row progression-row">
-        <mat-card class="stat-card level-card">
-          <span class="stat-value">Level {{ summary().level }}</span>
-          <span class="stat-label">{{ summary().experiencePoints }} total XP</span>
-          <div class="xp-track" role="progressbar"
-               [attr.aria-valuenow]="summary().experienceIntoLevel"
-               aria-valuemin="0"
-               [attr.aria-valuemax]="summary().experienceRequiredForNextLevel">
-            <span [style.width.%]="(summary().experienceIntoLevel / summary().experienceRequiredForNextLevel) * 100"></span>
-          </div>
-          <small>{{ summary().experienceToNextLevel }} XP to level {{ summary().level + 1 }}</small>
-        </mat-card>
-
-        <mat-card class="stat-card">
-          <span class="stat-value">{{ summary().lessonsCompleted }}</span>
-          <span class="stat-label">Lessons completed</span>
-        </mat-card>
-
-        <mat-card class="stat-card">
-          <span class="stat-value">{{ summary().quizPoints }}</span>
-          <span class="stat-label">Quiz points</span>
-        </mat-card>
-      </div>
     </section>
   </section>
 </main>

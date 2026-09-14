@@ -1,22 +1,21 @@
 .dashboard-page {
   min-height: calc(100vh - 64px);
-  padding: 48px 32px;
+  padding: 24px 32px 48px;
   background: #f5f7fb;
   color: #172033;
 }
 
 .welcome-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
-  column-gap: 48px;
-  row-gap: 20px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 28px;
   align-items: start;
   max-width: 1180px;
-  margin: 0 auto 40px;
+  margin: 0 auto 26px;
 }
 
 .welcome-copy-block {
-  padding-top: 8px;
+  padding-top: 2px;
 }
 
 .eyebrow,
@@ -36,38 +35,71 @@ h1 {
   line-height: 1.05;
 }
 
-.welcome-copy {
-  max-width: 690px;
-  margin: 10px 0 0;
-  color: #5b6678;
-  font-size: 1rem;
+.welcome-stats {
+  display: grid;
+  grid-template-columns: 200px 240px;
+  gap: 16px;
 }
 
 .profile-summary {
-  min-width: 230px;
-  padding: 20px;
+  min-width: 0;
+  min-height: 132px;
+  padding: 18px 20px;
   border-radius: 18px;
   box-shadow: 0 10px 28px rgba(21, 32, 52, 0.08);
 }
 
-.profile-summary strong,
-.profile-summary span {
+.profile-summary > span {
   display: block;
-}
-
-.profile-summary strong {
-  margin-bottom: 5px;
-  font-size: 1.1rem;
-}
-
-.profile-summary span {
   color: #607087;
   font-size: 0.92rem;
 }
 
+.profile-summary small {
+  display: block;
+  margin-top: 8px;
+  color: #7a8495;
+}
+
+.streak-value,
+.level-value {
+  margin: 2px 0 4px;
+  font-size: 1.72rem;
+  font-weight: 800;
+}
+
+.streak-value {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #d65a11;
+}
+
+.level-value {
+  color: #2453cc;
+}
+
+.xp-track {
+  width: 100%;
+  height: 8px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e4e9f3;
+}
+
+.xp-track span {
+  display: block;
+  min-width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: #2453cc;
+  transition: width 180ms ease;
+}
+
 .dashboard-grid {
   display: grid;
-  grid-template-columns: minmax(240px, 280px) minmax(0, 1fr);
+  grid-template-columns: minmax(250px, 280px) minmax(0, 1fr);
   gap: 28px;
   max-width: 1180px;
   margin: 0 auto;
@@ -77,6 +109,7 @@ h1 {
   display: grid;
   gap: 18px;
   align-content: start;
+  min-width: 0;
 }
 
 .add-lesson-button {
@@ -88,14 +121,13 @@ h1 {
 }
 
 .sidebar-card,
-.content-card,
-.stat-card {
+.content-card {
   border-radius: 18px;
   box-shadow: 0 10px 28px rgba(21, 32, 52, 0.08);
 }
 
 .sidebar-card {
-  min-height: 118px;
+  min-width: 0;
   padding: 20px;
 }
 
@@ -104,16 +136,11 @@ h1 {
   font-size: 1.1rem;
 }
 
-.empty-card p {
-  margin: 0;
-  color: #667085;
-  line-height: 1.5;
-}
-
 .main-dashboard-content {
   display: grid;
   gap: 22px;
   align-content: start;
+  min-width: 0;
 }
 
 .progress-card {
@@ -158,52 +185,6 @@ h1 {
   color: #4f64a3;
 }
 
-.summary-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.stat-card {
-  display: grid;
-  gap: 6px;
-  padding: 22px;
-}
-
-.stat-value {
-  font-size: 2rem;
-  font-weight: 800;
-  color: #2453cc;
-}
-
-.stat-label {
-  color: #607087;
-  font-weight: 600;
-}
-
-@media (max-width: 850px) {
-  .dashboard-page {
-    padding: 28px 20px;
-  }
-
-  .welcome-panel,
-  .dashboard-grid,
-  .progress-card,
-  .summary-row {
-    grid-template-columns: 1fr;
-  }
-
-  .welcome-panel {
-    gap: 18px;
-    margin-bottom: 28px;
-  }
-
-  .progress-placeholder {
-    width: 140px;
-    height: 140px;
-  }
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -225,57 +206,41 @@ h1 {
 .success-message { color: #18794e; }
 .error-message { color: #b42318; }
 .empty-text { margin: 0; color: #667085; line-height: 1.5; }
-.recent-lesson-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.recent-lesson-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #e6eaf0; }
-.recent-lesson-list li:last-child { padding-bottom: 0; border-bottom: 0; }
-.recent-lesson-list small { flex: 0 0 auto; color: #667085; }
 
-
-.streak-value {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 2px 0 4px;
-  font-size: 2rem;
-  font-weight: 800;
-  color: #d65a11;
+.recent-lesson-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.profile-summary small {
-  display: block;
-  margin-top: 8px;
-  color: #7a8495;
-}
-
-.progression-row {
-  grid-template-columns: 1.35fr repeat(2, minmax(0, 1fr));
-}
-
-.level-card small {
-  color: #667085;
-}
-
-.xp-track {
-  width: 100%;
-  height: 9px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #e4e9f3;
-}
-
-.xp-track span {
-  display: block;
+.recent-lesson-list li {
+  display: grid;
   min-width: 0;
-  height: 100%;
-  border-radius: inherit;
-  background: #2453cc;
-  transition: width 180ms ease;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e6eaf0;
 }
 
-@media (max-width: 850px) {
-  .progression-row {
-    grid-template-columns: 1fr;
-  }
+.recent-lesson-list li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.recent-lesson-list app-lesson-link,
+.recent-lesson-list small {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.recent-lesson-list small {
+  display: block;
+  color: #667085;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 .daily-quests-card {
@@ -324,6 +289,7 @@ h1 {
 
 .daily-quest-copy {
   display: grid;
+  min-width: 0;
   gap: 6px;
 }
 
@@ -334,17 +300,33 @@ h1 {
 
 .daily-quest-title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
 
-.quest-xp {
+.quest-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quest-xp,
+.quest-powerup {
   padding: 3px 7px;
   border-radius: 999px;
-  background: #edf7ef;
-  color: #18794e;
   font-size: 0.74rem;
   font-weight: 800;
+}
+
+.quest-xp {
+  background: #edf7ef;
+  color: #18794e;
+}
+
+.quest-powerup {
+  background: #f4edff;
+  color: #6a3db2;
 }
 
 .quest-progress-row {
@@ -372,7 +354,38 @@ h1 {
   background: #2453cc;
 }
 
+@media (max-width: 1050px) {
+  .welcome-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .welcome-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+}
+
 @media (max-width: 850px) {
+  .dashboard-page {
+    padding: 20px 20px 36px;
+  }
+
+  .welcome-panel,
+  .dashboard-grid,
+  .progress-card {
+    grid-template-columns: 1fr;
+  }
+
+  .welcome-panel {
+    gap: 18px;
+    margin-bottom: 24px;
+  }
+
+  .progress-placeholder {
+    width: 140px;
+    height: 140px;
+  }
+
   .daily-quests-heading,
   .daily-quest-row {
     grid-template-columns: 1fr;
@@ -387,4 +400,8 @@ h1 {
   }
 }
 
-.quest-rewards{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.quest-powerup{padding:4px 8px;border-radius:999px;background:#f4edff;color:#6a3db2;font-size:.76rem;font-weight:800}
+@media (max-width: 540px) {
+  .welcome-stats {
+    grid-template-columns: 1fr;
+  }
+}
