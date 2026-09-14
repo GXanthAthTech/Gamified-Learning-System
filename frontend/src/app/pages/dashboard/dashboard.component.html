@@ -51,10 +51,10 @@
       <p *ngIf="uploadError()" class="upload-message error-message">{{ uploadError() }}</p>
 
       <mat-card class="sidebar-card recent-lessons-card">
-        <h2>Recent Lessons</h2>
+        <h2>Lessons</h2>
         <p *ngIf="loadingLessons()" class="empty-text">Loading lessons...</p>
         <p *ngIf="!loadingLessons() && lessons().length === 0" class="empty-text">
-          No recent lessons yet.
+          No lessons available yet.
         </p>
         <ul *ngIf="lessons().length > 0" class="recent-lesson-list">
           <li *ngFor="let lesson of lessons()">
@@ -111,20 +111,7 @@
         </div>
       </mat-card>
 
-      <mat-card class="content-card progress-card">
-        <div class="progress-copy">
-          <p class="card-label">Current progress</p>
-          <h2>Learning overview</h2>
-          <p>
-            Progress is calculated from lessons that have at least one saved quiz attempt.
-            Quiz points use the best saved score for each completed lesson.
-          </p>
-        </div>
-        <div class="progress-placeholder" [attr.aria-label]="'Overall learning progress is ' + summary().overallProgress + ' percent'">
-          <span>{{ summary().overallProgress }}%</span>
-          <small>Overall progress</small>
-        </div>
-      </mat-card>
+
     </section>
   </section>
 </main>

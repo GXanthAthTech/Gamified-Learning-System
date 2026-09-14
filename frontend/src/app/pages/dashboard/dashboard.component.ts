@@ -154,7 +154,7 @@ export class DashboardComponent {
         this.loadingLessons.set(false);
       },
       error: () => {
-        this.uploadError.set('Recent lessons could not be loaded.');
+        this.uploadError.set('Lessons could not be loaded.');
         this.loadingLessons.set(false);
       }
     });

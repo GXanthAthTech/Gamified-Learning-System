@@ -10,7 +10,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 28px;
   align-items: start;
-  max-width: 1180px;
+  max-width: 1320px;
   margin: 0 auto 26px;
 }
 
@@ -99,9 +99,9 @@ h1 {
 
 .dashboard-grid {
   display: grid;
-  grid-template-columns: minmax(250px, 280px) minmax(0, 1fr);
-  gap: 28px;
-  max-width: 1180px;
+  grid-template-columns: minmax(340px, 380px) minmax(0, 1fr);
+  gap: 32px;
+  max-width: 1320px;
   margin: 0 auto;
 }
 
@@ -131,6 +131,14 @@ h1 {
   padding: 20px;
 }
 
+
+.recent-lessons-card {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 520px;
+  max-height: 680px;
+}
+
 .sidebar-card h2 {
   margin: 0 0 12px;
   font-size: 1.1rem;
@@ -141,48 +149,6 @@ h1 {
   gap: 22px;
   align-content: start;
   min-width: 0;
-}
-
-.progress-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 160px;
-  gap: 40px;
-  min-height: 230px;
-  padding: 32px;
-  align-items: center;
-}
-
-.progress-card h2 {
-  margin: 0 0 10px;
-  font-size: 1.7rem;
-}
-
-.progress-copy p:last-child {
-  max-width: 680px;
-  margin-bottom: 0;
-  color: #5b6678;
-  line-height: 1.6;
-}
-
-.progress-placeholder {
-  display: grid;
-  place-items: center;
-  width: 150px;
-  height: 150px;
-  border-radius: 50%;
-  background: #eaf0ff;
-  color: #2453cc;
-  text-align: center;
-}
-
-.progress-placeholder span {
-  font-size: 2rem;
-  font-weight: 800;
-}
-
-.progress-placeholder small {
-  max-width: 95px;
-  color: #4f64a3;
 }
 
 .visually-hidden {
@@ -210,8 +176,11 @@ h1 {
 .recent-lesson-list {
   display: grid;
   gap: 12px;
+  align-content: start;
+  min-height: 0;
   margin: 0;
-  padding: 0;
+  padding: 0 6px 0 0;
+  overflow-y: auto;
   list-style: none;
 }
 
@@ -371,8 +340,7 @@ h1 {
   }
 
   .welcome-panel,
-  .dashboard-grid,
-  .progress-card {
+  .dashboard-grid {
     grid-template-columns: 1fr;
   }
 
@@ -381,10 +349,16 @@ h1 {
     margin-bottom: 24px;
   }
 
-  .progress-placeholder {
-    width: 140px;
-    height: 140px;
+  .recent-lessons-card {
+    min-height: 0;
+    max-height: none;
   }
+
+  .recent-lesson-list {
+    max-height: none;
+    overflow: visible;
+  }
+
 
   .daily-quests-heading,
   .daily-quest-row {
