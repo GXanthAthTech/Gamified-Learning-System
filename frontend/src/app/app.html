@@ -8,6 +8,7 @@
   <ng-container *ngIf="isLoggedIn(); else guestActions">
     <button mat-button routerLink="/dashboard" routerLinkActive="active-nav">Dashboard</button>
     <button mat-button routerLink="/my-lessons" routerLinkActive="active-nav">My Lessons</button>
+    <button mat-button routerLink="/quests" routerLinkActive="active-nav">Quests</button>
     <button mat-button routerLink="/friend-challenge" routerLinkActive="active-nav">Friend Challenge</button>
     <button *ngIf="isTeacher()" mat-button routerLink="/private-leaderboards" routerLinkActive="active-nav">Private Leaderboards</button>
     <button *ngIf="isTeacher()" mat-button routerLink="/student-registry" routerLinkActive="active-nav">Student Registry</button>

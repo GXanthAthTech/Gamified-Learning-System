@@ -1,0 +1,268 @@
+.quest-page {
+  min-height: calc(100vh - 64px);
+  padding: 48px 32px 72px;
+  background: #f5f7fb;
+  color: #172033;
+}
+
+.quest-hero,
+.quest-section,
+.message-stack,
+.loading-state {
+  max-width: 1180px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.quest-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  gap: 32px;
+  align-items: center;
+  margin-bottom: 32px;
+}
+
+.eyebrow,
+.section-label,
+.quest-type,
+.summary-label {
+  margin: 0 0 6px;
+  color: #607087;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.1rem, 4vw, 3rem);
+  line-height: 1.05;
+}
+
+.hero-copy {
+  max-width: 760px;
+  margin: 12px 0 0;
+  color: #5b6678;
+  line-height: 1.6;
+}
+
+.hero-summary {
+  display: grid;
+  gap: 3px;
+  padding: 22px;
+  border-radius: 18px;
+  box-shadow: 0 10px 28px rgba(21, 32, 52, 0.08);
+}
+
+.hero-summary strong {
+  font-size: 2rem;
+  color: #2453cc;
+}
+
+.hero-summary span:last-child {
+  color: #667085;
+}
+
+.quest-section {
+  margin-bottom: 30px;
+  padding: 28px;
+  border: 1px solid #e2e7f0;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(21, 32, 52, 0.06);
+}
+
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  align-items: flex-start;
+  margin-bottom: 22px;
+}
+
+.section-heading h2 {
+  margin: 0 0 6px;
+  font-size: 1.65rem;
+}
+
+.section-heading p:last-child {
+  margin: 0;
+  color: #667085;
+}
+
+.reset-chip,
+.reward-chip {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  font-weight: 800;
+}
+
+.reset-chip {
+  padding: 8px 12px;
+  background: #eef3ff;
+  color: #3659b7;
+  font-size: 0.82rem;
+}
+
+.reward-chip {
+  padding: 5px 9px;
+  background: #edf7ef;
+  color: #18794e;
+  font-size: 0.8rem;
+}
+
+.quest-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.daily-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.weekly-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.quest-card {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-height: 245px;
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid #e6eaf0;
+  box-shadow: none;
+}
+
+.quest-card.quest-complete,
+.permanent-quest.quest-complete {
+  border-color: #b9ddc4;
+  background: #fbfffc;
+}
+
+.quest-card-top,
+.permanent-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.quest-card h3,
+.permanent-quest h3 {
+  margin: 0;
+  font-size: 1.13rem;
+}
+
+.quest-description,
+.permanent-quest p {
+  margin: 0;
+  color: #667085;
+  line-height: 1.5;
+}
+
+.progress-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.progress-row strong {
+  min-width: 42px;
+  color: #46546b;
+  text-align: right;
+  font-size: 0.86rem;
+}
+
+.progress-track {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e6eaf0;
+}
+
+.progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #2453cc;
+  transition: width 180ms ease;
+}
+
+.quest-card button {
+  margin-top: auto;
+}
+
+.permanent-list {
+  display: grid;
+  gap: 12px;
+}
+
+.permanent-quest {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px;
+  align-items: center;
+  padding: 18px 20px;
+  border: 1px solid #e6eaf0;
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+.permanent-copy {
+  display: grid;
+  gap: 9px;
+}
+
+.message-stack {
+  margin-bottom: 18px;
+}
+
+.message,
+.loading-state {
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+
+.success-message {
+  background: #edf7ef;
+  color: #18794e;
+}
+
+.error-message {
+  background: #fff0ef;
+  color: #b42318;
+}
+
+.loading-state {
+  background: #fff;
+  color: #667085;
+}
+
+@media (max-width: 900px) {
+  .quest-page {
+    padding: 30px 20px 52px;
+  }
+
+  .quest-hero,
+  .daily-grid,
+  .weekly-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .section-heading,
+  .permanent-quest {
+    grid-template-columns: 1fr;
+  }
+
+  .section-heading {
+    display: grid;
+  }
+
+  .reset-chip {
+    justify-self: start;
+  }
+}

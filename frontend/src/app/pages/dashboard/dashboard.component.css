@@ -277,3 +277,112 @@ h1 {
     grid-template-columns: 1fr;
   }
 }
+
+.daily-quests-card {
+  display: grid;
+  gap: 18px;
+  padding: 26px 28px;
+}
+
+.daily-quests-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.daily-quests-heading h2 {
+  margin: 0 0 6px;
+  font-size: 1.5rem;
+}
+
+.daily-quests-heading p:last-child {
+  margin: 0;
+  color: #667085;
+}
+
+.daily-quest-list {
+  display: grid;
+  gap: 10px;
+}
+
+.daily-quest-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1px solid #e3e8f0;
+  border-radius: 14px;
+  background: #fbfcfe;
+}
+
+.daily-quest-row.quest-done {
+  border-color: #b9ddc4;
+  background: #fbfffc;
+}
+
+.daily-quest-copy {
+  display: grid;
+  gap: 6px;
+}
+
+.daily-quest-copy > span {
+  color: #667085;
+  font-size: 0.9rem;
+}
+
+.daily-quest-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.quest-xp {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #edf7ef;
+  color: #18794e;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.quest-progress-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.quest-progress-row small {
+  color: #667085;
+}
+
+.quest-progress-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e4e9f3;
+}
+
+.quest-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #2453cc;
+}
+
+@media (max-width: 850px) {
+  .daily-quests-heading,
+  .daily-quest-row {
+    grid-template-columns: 1fr;
+  }
+
+  .daily-quests-heading {
+    display: grid;
+  }
+
+  .daily-quest-row button {
+    justify-self: start;
+  }
+}

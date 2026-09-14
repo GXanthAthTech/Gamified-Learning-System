@@ -1,0 +1,141 @@
+<main class="quest-page">
+  <header class="quest-hero">
+    <div>
+      <p class="eyebrow">Quest Board</p>
+      <h1>Choose your next challenge</h1>
+      <p class="hero-copy">
+        Daily and weekly quests rotate automatically. Permanent quests stay available until you complete them.
+      </p>
+    </div>
+
+    <mat-card class="hero-summary">
+      <span class="summary-label">Active challenges</span>
+      <strong>{{ daily().length + weekly().length }}</strong>
+      <span>3 daily · 5 weekly</span>
+    </mat-card>
+  </header>
+
+  <section class="message-stack" *ngIf="successMessage() || errorMessage()">
+    <p *ngIf="successMessage()" class="message success-message">{{ successMessage() }}</p>
+    <p *ngIf="errorMessage()" class="message error-message">{{ errorMessage() }}</p>
+  </section>
+
+  <p *ngIf="loading()" class="loading-state">Loading quests...</p>
+
+  <ng-container *ngIf="!loading()">
+    <section class="quest-section">
+      <div class="section-heading">
+        <div>
+          <p class="section-label">Daily</p>
+          <h2>Today's quests</h2>
+          <p>Three challenges are selected each day from a pool of twenty.</p>
+        </div>
+        <span class="reset-chip">Refreshes {{ dailyReset() }}</span>
+      </div>
+
+      <div class="quest-grid daily-grid">
+        <mat-card class="quest-card" *ngFor="let quest of daily()" [class.quest-complete]="quest.completed">
+          <div class="quest-card-top">
+            <div>
+              <p class="quest-type">Daily quest</p>
+              <h3>{{ quest.title }}</h3>
+            </div>
+            <span class="reward-chip">+{{ quest.rewardXp }} XP</span>
+          </div>
+          <p class="quest-description">{{ quest.description }}</p>
+          <div class="progress-row">
+            <div class="progress-track" [attr.aria-label]="quest.title + ' progress'">
+              <span [style.width.%]="progressPercent(quest)"></span>
+            </div>
+            <strong>{{ quest.progress }}/{{ quest.target }}</strong>
+          </div>
+          <button
+            mat-raised-button
+            color="primary"
+            type="button"
+            [disabled]="!quest.completed || quest.claimed || claimingCode() === quest.code"
+            (click)="claim(quest)"
+          >
+            {{ quest.claimed ? 'Reward claimed' : (claimingCode() === quest.code ? 'Claiming...' : (quest.completed ? 'Claim reward' : 'In progress')) }}
+          </button>
+        </mat-card>
+      </div>
+    </section>
+
+    <section class="quest-section">
+      <div class="section-heading">
+        <div>
+          <p class="section-label">Weekly</p>
+          <h2>This week's quests</h2>
+          <p>Five larger challenges are selected each week from a pool of twenty.</p>
+        </div>
+        <span class="reset-chip">Refreshes {{ weeklyReset() }}</span>
+      </div>
+
+      <div class="quest-grid weekly-grid">
+        <mat-card class="quest-card" *ngFor="let quest of weekly()" [class.quest-complete]="quest.completed">
+          <div class="quest-card-top">
+            <div>
+              <p class="quest-type">Weekly quest</p>
+              <h3>{{ quest.title }}</h3>
+            </div>
+            <span class="reward-chip">+{{ quest.rewardXp }} XP</span>
+          </div>
+          <p class="quest-description">{{ quest.description }}</p>
+          <div class="progress-row">
+            <div class="progress-track">
+              <span [style.width.%]="progressPercent(quest)"></span>
+            </div>
+            <strong>{{ quest.progress }}/{{ quest.target }}</strong>
+          </div>
+          <button
+            mat-raised-button
+            color="primary"
+            type="button"
+            [disabled]="!quest.completed || quest.claimed || claimingCode() === quest.code"
+            (click)="claim(quest)"
+          >
+            {{ quest.claimed ? 'Reward claimed' : (claimingCode() === quest.code ? 'Claiming...' : (quest.completed ? 'Claim reward' : 'In progress')) }}
+          </button>
+        </mat-card>
+      </div>
+    </section>
+
+    <section class="quest-section permanent-section">
+      <div class="section-heading">
+        <div>
+          <p class="section-label">Permanent</p>
+          <h2>Milestone quests</h2>
+          <p>Long-term goals that never rotate out. Complete them once and keep the reward permanently.</p>
+        </div>
+      </div>
+
+      <div class="permanent-list">
+        <mat-card class="permanent-quest" *ngFor="let quest of permanent()" [class.quest-complete]="quest.completed">
+          <div class="permanent-copy">
+            <div class="permanent-title-row">
+              <h3>{{ quest.title }}</h3>
+              <span class="reward-chip">+{{ quest.rewardXp }} XP</span>
+            </div>
+            <p>{{ quest.description }}</p>
+            <div class="progress-row">
+              <div class="progress-track">
+                <span [style.width.%]="progressPercent(quest)"></span>
+              </div>
+              <strong>{{ quest.progress }}/{{ quest.target }}</strong>
+            </div>
+          </div>
+          <button
+            mat-raised-button
+            color="primary"
+            type="button"
+            [disabled]="!quest.completed || quest.claimed || claimingCode() === quest.code"
+            (click)="claim(quest)"
+          >
+            {{ quest.claimed ? 'Claimed' : (claimingCode() === quest.code ? 'Claiming...' : (quest.completed ? 'Claim reward' : 'In progress')) }}
+          </button>
+        </mat-card>
+      </div>
+    </section>
+  </ng-container>
+</main>

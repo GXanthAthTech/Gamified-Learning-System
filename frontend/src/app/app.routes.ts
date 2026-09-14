@@ -8,6 +8,7 @@ import { MyLessonsComponent } from './pages/my-lessons/my-lessons.component';
 import { ProfileComponent } from './pages/profile/profile.component';
 import { PublicProfileComponent } from './pages/public-profile/public-profile.component';
 import { DailyLeaderboardsComponent } from './pages/daily-leaderboards/daily-leaderboards.component';
+import { QuestBoardComponent } from './pages/quest-board/quest-board.component';
 import { LeaderboardComponent } from './pages/leaderboard/leaderboard.component';
 import { StudentRegistryComponent } from './pages/student-registry/student-registry.component';
 import { teacherGuard } from './guards/teacher.guard';
@@ -19,6 +20,7 @@ export const routes: Routes = [
   { path: 'profile', component: ProfileComponent, canActivate: [authGuard] },
   { path: 'profiles/:friendCode', component: PublicProfileComponent, canActivate: [authGuard] },
   { path: 'friend-challenge', component: DailyLeaderboardsComponent, canActivate: [authGuard] },
+  { path: 'quests', component: QuestBoardComponent, canActivate: [authGuard] },
   { path: 'private-leaderboards', component: LeaderboardComponent, canActivate: [authGuard, teacherGuard] },
   { path: 'student-registry', component: StudentRegistryComponent, canActivate: [authGuard, teacherGuard] },
   { path: 'leaderboard', redirectTo: 'private-leaderboards', pathMatch: 'full' },

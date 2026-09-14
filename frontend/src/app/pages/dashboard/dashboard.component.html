@@ -62,6 +62,48 @@
     </aside>
 
     <section class="main-dashboard-content">
+      <mat-card class="content-card daily-quests-card">
+        <div class="daily-quests-heading">
+          <div>
+            <p class="card-label">Today's quests</p>
+            <h2>Three challenges for today</h2>
+            <p>Complete rotating goals while you learn, then claim bonus XP.</p>
+          </div>
+          <a mat-button color="primary" routerLink="/quests">Open Quest Board</a>
+        </div>
+
+        <p *ngIf="loadingQuests()" class="empty-text">Loading today's quests...</p>
+        <p *ngIf="questError()" class="upload-message error-message">{{ questError() }}</p>
+        <p *ngIf="questMessage()" class="upload-message success-message">{{ questMessage() }}</p>
+
+        <div *ngIf="!loadingQuests()" class="daily-quest-list">
+          <article class="daily-quest-row" *ngFor="let quest of dailyQuests()" [class.quest-done]="quest.completed">
+            <div class="daily-quest-copy">
+              <div class="daily-quest-title-row">
+                <strong>{{ quest.title }}</strong>
+                <span class="quest-xp">+{{ quest.rewardXp }} XP</span>
+              </div>
+              <span>{{ quest.description }}</span>
+              <div class="quest-progress-row">
+                <div class="quest-progress-track">
+                  <span [style.width.%]="questProgressPercent(quest)"></span>
+                </div>
+                <small>{{ quest.progress }}/{{ quest.target }}</small>
+              </div>
+            </div>
+            <button
+              mat-stroked-button
+              color="primary"
+              type="button"
+              [disabled]="!quest.completed || quest.claimed || claimingQuest() === quest.code"
+              (click)="claimQuest(quest)"
+            >
+              {{ quest.claimed ? 'Claimed' : (claimingQuest() === quest.code ? 'Claiming...' : (quest.completed ? 'Claim XP' : 'In progress')) }}
+            </button>
+          </article>
+        </div>
+      </mat-card>
+
       <mat-card class="content-card progress-card">
         <div class="progress-copy">
           <p class="card-label">Current progress</p>

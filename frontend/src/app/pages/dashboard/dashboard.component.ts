@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 
@@ -7,17 +8,20 @@ import { AuthService } from '../../services/auth.service';
 import { DashboardSummary, LessonSummary, LessonUpload } from '../../models/lesson.model';
 import { LessonService } from '../../services/lesson.service';
 import { LessonLinkComponent } from '../../components/lesson-link/lesson-link.component';
+import { QuestItem } from '../../models/quest.model';
+import { QuestService } from '../../services/quest.service';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, MatButtonModule, MatCardModule, LessonLinkComponent],
+  imports: [CommonModule, RouterLink, MatButtonModule, MatCardModule, LessonLinkComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
 })
 export class DashboardComponent {
   private readonly authService = inject(AuthService);
   private readonly lessonService = inject(LessonService);
+  private readonly questService = inject(QuestService);
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('lessonFileInput');
 
   readonly user = this.authService.getStoredUser();
@@ -41,9 +45,15 @@ export class DashboardComponent {
   readonly uploadMessage = signal('');
   readonly uploadError = signal('');
   readonly uploading = signal(false);
+  readonly dailyQuests = signal<QuestItem[]>([]);
+  readonly loadingQuests = signal(true);
+  readonly claimingQuest = signal<string | null>(null);
+  readonly questMessage = signal('');
+  readonly questError = signal('');
 
   constructor() {
     this.loadDashboard();
+    this.loadDailyQuests();
   }
 
   openLessonPicker(): void {
@@ -94,6 +104,47 @@ export class DashboardComponent {
       input.value = '';
     };
     reader.readAsText(file);
+  }
+
+  questProgressPercent(quest: QuestItem): number {
+    return Math.min(100, Math.round((quest.progress / Math.max(1, quest.target)) * 100));
+  }
+
+  claimQuest(quest: QuestItem): void {
+    if (!quest.completed || quest.claimed || this.claimingQuest()) return;
+
+    this.claimingQuest.set(quest.code);
+    this.questMessage.set('');
+    this.questError.set('');
+
+    this.questService.claimReward(quest.code).subscribe({
+      next: ({ message }) => {
+        this.questMessage.set(message);
+        this.claimingQuest.set(null);
+        this.loadDailyQuests(false);
+        this.lessonService.getDashboardSummary().subscribe({
+          next: ({ summary }) => this.summary.set(summary)
+        });
+      },
+      error: (error) => {
+        this.questError.set(error.error?.message || 'Quest reward could not be claimed.');
+        this.claimingQuest.set(null);
+      }
+    });
+  }
+
+  private loadDailyQuests(showLoader = true): void {
+    if (showLoader) this.loadingQuests.set(true);
+    this.questService.getBoard().subscribe({
+      next: (board) => {
+        this.dailyQuests.set(board.daily);
+        this.loadingQuests.set(false);
+      },
+      error: () => {
+        this.questError.set('Daily quests could not be loaded.');
+        this.loadingQuests.set(false);
+      }
+    });
   }
 
   private loadDashboard(): void {

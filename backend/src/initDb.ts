@@ -136,6 +136,108 @@ export async function initDb(): Promise<void> {
   `);
 
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS quest_templates (
+      id SERIAL PRIMARY KEY,
+      code VARCHAR(80) NOT NULL UNIQUE,
+      cadence VARCHAR(20) NOT NULL CHECK (cadence IN ('daily', 'weekly', 'permanent')),
+      title VARCHAR(120) NOT NULL,
+      description TEXT NOT NULL,
+      metric VARCHAR(40) NOT NULL,
+      target_value INTEGER NOT NULL CHECK (target_value > 0),
+      threshold_value INTEGER,
+      reward_xp INTEGER NOT NULL DEFAULT 1 CHECK (reward_xp > 0),
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      active BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS user_quest_claims (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      quest_template_id INTEGER NOT NULL REFERENCES quest_templates(id) ON DELETE CASCADE,
+      period_key VARCHAR(30) NOT NULL,
+      xp_awarded INTEGER NOT NULL CHECK (xp_awarded > 0),
+      claimed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (user_id, quest_template_id, period_key)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_quest_claims_user
+      ON user_quest_claims(user_id);
+    CREATE INDEX IF NOT EXISTS idx_quest_templates_cadence
+      ON quest_templates(cadence, active);
+  `);
+
+  await pool.query(`
+    INSERT INTO quest_templates
+      (code, cadence, title, description, metric, target_value, threshold_value, reward_xp, sort_order)
+    VALUES
+      ('D_WARM_UP', 'daily', 'Warm-Up', 'Complete any lesson today.', 'attempts', 1, NULL, 1, 1),
+      ('D_DOUBLE_SESSION', 'daily', 'Double Session', 'Complete two lesson attempts today.', 'attempts', 2, NULL, 1, 2),
+      ('D_TRIPLE_PLAY', 'daily', 'Triple Play', 'Complete three lesson attempts today.', 'attempts', 3, NULL, 2, 3),
+      ('D_GET_ON_BOARD', 'daily', 'Get on the Board', 'Pass one lesson today with at least 40%.', 'passes', 1, NULL, 1, 4),
+      ('D_TWO_WINS', 'daily', 'Two Wins', 'Pass two lessons today.', 'passes', 2, NULL, 2, 5),
+      ('D_STRONG_FINISH', 'daily', 'Strong Finish', 'Score at least 70% on one lesson today.', 'high_score', 1, 70, 1, 6),
+      ('D_SHARP_SHOOTER', 'daily', 'Sharp Shooter', 'Score at least 80% on one lesson today.', 'high_score', 1, 80, 2, 7),
+      ('D_NEAR_PERFECT', 'daily', 'Near Perfect', 'Score at least 90% on one lesson today.', 'high_score', 1, 90, 2, 8),
+      ('D_FLAWLESS', 'daily', 'Flawless', 'Earn 100% on a lesson today.', 'perfect', 1, NULL, 3, 9),
+      ('D_TOPIC_HOPPER', 'daily', 'Topic Hopper', 'Attempt two different lessons today.', 'distinct_lessons', 2, NULL, 2, 10),
+      ('D_READ_THEN_RISE', 'daily', 'Read Then Rise', 'Complete a guided lesson quiz today.', 'guided_attempts', 1, NULL, 2, 11),
+      ('D_BEAT_CLOCK', 'daily', 'Beat the Clock', 'Complete a timed lesson today.', 'timed_attempts', 1, NULL, 2, 12),
+      ('D_QUICK_CLEAR', 'daily', 'Quick Clear', 'Pass a lesson in five minutes or less.', 'fast_passes', 1, 300, 2, 13),
+      ('D_FAST_LEARNER', 'daily', 'Fast Learner', 'Pass two lessons in ten minutes or less each.', 'fast_passes', 2, 600, 3, 14),
+      ('D_FIRST_TRY', 'daily', 'First Try', 'Pass a lesson on its first attempt.', 'first_try_passes', 1, NULL, 2, 15),
+      ('D_LEVEL_UP', 'daily', 'Level Up', 'Beat a previous best score on any lesson.', 'improvements', 1, NULL, 3, 16),
+      ('D_CONSISTENT', 'daily', 'Consistent Performer', 'Score at least 70% twice today.', 'high_score', 2, 70, 2, 17),
+      ('D_DOUBLE_DISTINCTION', 'daily', 'Double Distinction', 'Score at least 80% twice today.', 'high_score', 2, 80, 3, 18),
+      ('D_POINT_COLLECTOR', 'daily', 'Point Collector', 'Earn 5 raw quiz points today.', 'total_score', 5, NULL, 1, 19),
+      ('D_POINT_HAUL', 'daily', 'Point Haul', 'Earn 10 raw quiz points today.', 'total_score', 10, NULL, 2, 20),
+
+      ('W_THREE_SESSIONS', 'weekly', 'Three Sessions', 'Complete three lesson attempts this week.', 'attempts', 3, NULL, 3, 1),
+      ('W_FIVE_SESSIONS', 'weekly', 'Five Sessions', 'Complete five lesson attempts this week.', 'attempts', 5, NULL, 3, 2),
+      ('W_EIGHT_SESSIONS', 'weekly', 'Eight Sessions', 'Complete eight lesson attempts this week.', 'attempts', 8, NULL, 4, 3),
+      ('W_TEN_SESSIONS', 'weekly', 'Ten Sessions', 'Complete ten lesson attempts this week.', 'attempts', 10, NULL, 5, 4),
+      ('W_THREE_WINS', 'weekly', 'Three Wins', 'Pass three lessons this week.', 'passes', 3, NULL, 3, 5),
+      ('W_FIVE_WINS', 'weekly', 'Five Wins', 'Pass five lessons this week.', 'passes', 5, NULL, 4, 6),
+      ('W_EIGHT_WINS', 'weekly', 'Eight Wins', 'Pass eight lessons this week.', 'passes', 8, NULL, 5, 7),
+      ('W_SOLID_WEEK', 'weekly', 'Solid Week', 'Score at least 70% three times this week.', 'high_score', 3, 70, 3, 8),
+      ('W_HIGH_ACHIEVER', 'weekly', 'High Achiever', 'Score at least 80% three times this week.', 'high_score', 3, 80, 4, 9),
+      ('W_EXPERT_RUN', 'weekly', 'Expert Run', 'Score at least 90% twice this week.', 'high_score', 2, 90, 5, 10),
+      ('W_PERFECT_PAIR', 'weekly', 'Perfect Pair', 'Earn 100% on two lessons this week.', 'perfect', 2, NULL, 5, 11),
+      ('W_EXPLORER_3', 'weekly', 'Explorer', 'Attempt three different lessons this week.', 'distinct_lessons', 3, NULL, 3, 12),
+      ('W_EXPLORER_5', 'weekly', 'Wide Explorer', 'Attempt five different lessons this week.', 'distinct_lessons', 5, NULL, 5, 13),
+      ('W_GUIDED_PATH', 'weekly', 'Guided Path', 'Complete two guided lesson quizzes this week.', 'guided_attempts', 2, NULL, 4, 14),
+      ('W_TIMER_TRAINING', 'weekly', 'Timer Training', 'Complete two timed lessons this week.', 'timed_attempts', 2, NULL, 4, 15),
+      ('W_SPEED_WEEK', 'weekly', 'Speed Week', 'Pass two lessons in five minutes or less each.', 'fast_passes', 2, 300, 5, 16),
+      ('W_FIRST_TIME_CHARM', 'weekly', 'First-Time Charm', 'Pass three lessons on their first attempt.', 'first_try_passes', 3, NULL, 5, 17),
+      ('W_COMEBACK', 'weekly', 'Comeback Week', 'Beat a previous best score twice this week.', 'improvements', 2, NULL, 5, 18),
+      ('W_POINT_RUN_20', 'weekly', '20-Point Run', 'Earn 20 raw quiz points this week.', 'total_score', 20, NULL, 4, 19),
+      ('W_POINT_RUN_30', 'weekly', '30-Point Run', 'Earn 30 raw quiz points this week.', 'total_score', 30, NULL, 5, 20),
+
+      ('P_FIRST_STEP', 'permanent', 'First Step', 'Complete your first lesson attempt.', 'attempts', 1, NULL, 1, 1),
+      ('P_GETTING_STARTED', 'permanent', 'Getting Started', 'Complete five lesson attempts.', 'attempts', 5, NULL, 2, 2),
+      ('P_TEN_DOWN', 'permanent', 'Ten Down', 'Complete ten lesson attempts.', 'attempts', 10, NULL, 3, 3),
+      ('P_DEDICATED', 'permanent', 'Dedicated Learner', 'Complete twenty-five lesson attempts.', 'attempts', 25, NULL, 6, 4),
+      ('P_FIRST_PASS', 'permanent', 'First Victory', 'Pass your first lesson.', 'passes', 1, NULL, 1, 5),
+      ('P_TEN_PASSES', 'permanent', 'Reliable Learner', 'Pass ten lessons.', 'passes', 10, NULL, 4, 6),
+      ('P_EXPLORER_5', 'permanent', 'Curriculum Explorer', 'Attempt five different lessons.', 'distinct_lessons', 5, NULL, 3, 7),
+      ('P_EXPLORER_10', 'permanent', 'Curriculum Adventurer', 'Attempt ten different lessons.', 'distinct_lessons', 10, NULL, 6, 8),
+      ('P_PERFECT_5', 'permanent', 'Perfectionist', 'Earn 100% on five lesson attempts.', 'perfect', 5, NULL, 6, 9),
+      ('P_IMPROVE_5', 'permanent', 'Always Improving', 'Beat a previous best score five times.', 'improvements', 5, NULL, 6, 10),
+      ('P_STREAK_3', 'permanent', 'Three-Day Rhythm', 'Build a longest streak of at least three days.', 'longest_streak', 3, NULL, 3, 11),
+      ('P_STREAK_7', 'permanent', 'Weekly Rhythm', 'Build a longest streak of at least seven days.', 'longest_streak', 7, NULL, 8, 12)
+    ON CONFLICT (code) DO UPDATE SET
+      cadence = EXCLUDED.cadence,
+      title = EXCLUDED.title,
+      description = EXCLUDED.description,
+      metric = EXCLUDED.metric,
+      target_value = EXCLUDED.target_value,
+      threshold_value = EXCLUDED.threshold_value,
+      reward_xp = EXCLUDED.reward_xp,
+      sort_order = EXCLUDED.sort_order,
+      active = TRUE;
+  `);
+
+  await pool.query(`
     ALTER TABLE users
     ADD COLUMN IF NOT EXISTS accepted_eula BOOLEAN NOT NULL DEFAULT FALSE;
   `);
