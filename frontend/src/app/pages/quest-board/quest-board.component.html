@@ -40,7 +40,7 @@
               <p class="quest-type">Daily quest</p>
               <h3>{{ quest.title }}</h3>
             </div>
-            <span class="reward-chip">+{{ quest.rewardXp }} XP</span>
+            <div class="reward-stack"><span class="reward-chip">+{{ quest.rewardXp }} XP</span><span class="reward-chip powerup-reward" *ngIf="quest.rewardPowerUp as powerUp">+{{ powerUp.quantity }} {{ powerUp.label }}</span></div>
           </div>
           <p class="quest-description">{{ quest.description }}</p>
           <div class="progress-row">
@@ -79,7 +79,7 @@
               <p class="quest-type">Weekly quest</p>
               <h3>{{ quest.title }}</h3>
             </div>
-            <span class="reward-chip">+{{ quest.rewardXp }} XP</span>
+            <div class="reward-stack"><span class="reward-chip">+{{ quest.rewardXp }} XP</span><span class="reward-chip powerup-reward" *ngIf="quest.rewardPowerUp as powerUp">+{{ powerUp.quantity }} {{ powerUp.label }}</span></div>
           </div>
           <p class="quest-description">{{ quest.description }}</p>
           <div class="progress-row">
@@ -115,7 +115,7 @@
           <div class="permanent-copy">
             <div class="permanent-title-row">
               <h3>{{ quest.title }}</h3>
-              <span class="reward-chip">+{{ quest.rewardXp }} XP</span>
+              <div class="reward-stack"><span class="reward-chip">+{{ quest.rewardXp }} XP</span><span class="reward-chip powerup-reward" *ngIf="quest.rewardPowerUp as powerUp">+{{ powerUp.quantity }} {{ powerUp.label }}</span></div>
             </div>
             <p>{{ quest.description }}</p>
             <div class="progress-row">

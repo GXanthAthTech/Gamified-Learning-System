@@ -54,7 +54,7 @@ router.get('/students', async (req: AuthenticatedRequest, res: Response) => {
               CASE WHEN u.last_lesson_date IS NULL OR u.last_lesson_date < CURRENT_DATE - 1 THEN 0 ELSE u.current_streak END AS current_streak_value,
               COUNT(DISTINCT la.lesson_id) FILTER (WHERE la.percentage >= 40)::int AS completed_lessons
        FROM users u
-       LEFT JOIN lesson_attempts la ON la.user_id = u.id
+       LEFT JOIN lesson_attempts la ON la.user_id = u.id AND la.is_disregarded = FALSE
        WHERE u.account_type = 'student'
          AND ($1 = '' OR u.display_name ILIKE '%' || $1 || '%' OR u.friend_code::text LIKE '%' || $1 || '%')
          AND FLOOR((SQRT(8 * u.experience_points + 1) - 1) / 2) >= $2
@@ -83,7 +83,7 @@ router.get('/leaderboard', async (req: AuthenticatedRequest, res: Response) => {
               CASE WHEN u.last_lesson_date IS NULL OR u.last_lesson_date < CURRENT_DATE - 1 THEN 0 ELSE u.current_streak END AS current_streak_value,
               COUNT(DISTINCT la.lesson_id) FILTER (WHERE la.percentage >= 40)::int AS completed_lessons
        FROM users u
-       LEFT JOIN lesson_attempts la ON la.user_id = u.id
+       LEFT JOIN lesson_attempts la ON la.user_id = u.id AND la.is_disregarded = FALSE
        WHERE u.account_type = 'student'
        GROUP BY u.id
        ORDER BY ${order[metric] || order.level}, u.display_name ASC`,
@@ -122,7 +122,7 @@ router.get('/students/:friendCode/tracking', async (req: AuthenticatedRequest, r
          FROM student_lesson_assignments
          WHERE student_user_id = $1
        ), attempts AS (
-         SELECT * FROM lesson_attempts WHERE user_id = $1
+         SELECT * FROM lesson_attempts WHERE user_id = $1 AND is_disregarded = FALSE
        ), attempted_lessons AS (
          SELECT DISTINCT lesson_id FROM attempts
        ), passed_lessons AS (
@@ -147,7 +147,7 @@ router.get('/students/:friendCode/tracking', async (req: AuthenticatedRequest, r
          LEFT JOIN student_lesson_assignments sla
            ON sla.lesson_id = l.id AND sla.student_user_id = $1
          WHERE sla.student_user_id = $1
-            OR EXISTS (SELECT 1 FROM lesson_attempts la WHERE la.lesson_id = l.id AND la.user_id = $1)
+            OR EXISTS (SELECT 1 FROM lesson_attempts la WHERE la.lesson_id = l.id AND la.user_id = $1 AND la.is_disregarded = FALSE)
        )
        SELECT rl.id, rl.title, rl.max_attempts, rl.assigned,
               COUNT(la.id)::int AS attempts,
@@ -158,7 +158,7 @@ router.get('/students/:friendCode/tracking', async (req: AuthenticatedRequest, r
               BOOL_OR(la.percentage >= 40) AS passed,
               MAX(la.completed_at) AS last_attempt_at
        FROM relevant_lessons rl
-       LEFT JOIN lesson_attempts la ON la.lesson_id = rl.id AND la.user_id = $1
+       LEFT JOIN lesson_attempts la ON la.lesson_id = rl.id AND la.user_id = $1 AND la.is_disregarded = FALSE
        GROUP BY rl.id, rl.title, rl.max_attempts, rl.assigned
        ORDER BY MAX(la.completed_at) DESC NULLS LAST, rl.title ASC`,
       [studentId]
@@ -170,7 +170,7 @@ router.get('/students/:friendCode/tracking', async (req: AuthenticatedRequest, r
               la.completed_at
        FROM lesson_attempts la
        JOIN lessons l ON l.id = la.lesson_id
-       WHERE la.user_id = $1
+       WHERE la.user_id = $1 AND la.is_disregarded = FALSE
        ORDER BY la.completed_at DESC, la.id DESC`,
       [studentId]
     );

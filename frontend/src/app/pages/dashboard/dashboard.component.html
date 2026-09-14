@@ -81,7 +81,7 @@
             <div class="daily-quest-copy">
               <div class="daily-quest-title-row">
                 <strong>{{ quest.title }}</strong>
-                <span class="quest-xp">+{{ quest.rewardXp }} XP</span>
+                <span class="quest-rewards"><span class="quest-xp">+{{ quest.rewardXp }} XP</span><span class="quest-powerup" *ngIf="quest.rewardPowerUp as powerUp">+{{ powerUp.quantity }} {{ powerUp.label }}</span></span>
               </div>
               <span>{{ quest.description }}</span>
               <div class="quest-progress-row">
@@ -98,7 +98,7 @@
               [disabled]="!quest.completed || quest.claimed || claimingQuest() === quest.code"
               (click)="claimQuest(quest)"
             >
-              {{ quest.claimed ? 'Claimed' : (claimingQuest() === quest.code ? 'Claiming...' : (quest.completed ? 'Claim XP' : 'In progress')) }}
+              {{ quest.claimed ? 'Claimed' : (claimingQuest() === quest.code ? 'Claiming...' : (quest.completed ? 'Claim rewards' : 'In progress')) }}
             </button>
           </article>
         </div>

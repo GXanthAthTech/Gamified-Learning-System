@@ -23,7 +23,7 @@ export async function initDb(): Promise<void> {
       email VARCHAR(255) NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       accepted_eula BOOLEAN NOT NULL DEFAULT FALSE,
-      experience_points INTEGER NOT NULL DEFAULT 0 CHECK (experience_points >= 0),
+      experience_points NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (experience_points >= 0),
       current_streak INTEGER NOT NULL DEFAULT 0 CHECK (current_streak >= 0),
       longest_streak INTEGER NOT NULL DEFAULT 0 CHECK (longest_streak >= 0),
       last_lesson_date DATE,
@@ -80,7 +80,11 @@ export async function initDb(): Promise<void> {
       percentage NUMERIC(5,2) NOT NULL CHECK (percentage >= 0 AND percentage <= 100),
       grade VARCHAR(20) NOT NULL,
       completed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      UNIQUE (lesson_id, user_id, attempt_number)
+      duration_seconds INTEGER,
+      is_disregarded BOOLEAN NOT NULL DEFAULT FALSE,
+      disregarded_reason VARCHAR(20),
+      experience_awarded NUMERIC(10,2) NOT NULL DEFAULT 0,
+      xp_multiplier NUMERIC(3,2) NOT NULL DEFAULT 1
     );
 
     CREATE INDEX IF NOT EXISTS idx_lesson_attempts_user ON lesson_attempts(user_id);
@@ -105,7 +109,7 @@ export async function initDb(): Promise<void> {
     CREATE TABLE IF NOT EXISTS lesson_experience_awards (
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
-      experience_points INTEGER NOT NULL DEFAULT 1 CHECK (experience_points > 0),
+      experience_points NUMERIC(10,2) NOT NULL DEFAULT 1 CHECK (experience_points > 0),
       awarded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (user_id, lesson_id)
     );
@@ -165,6 +169,35 @@ export async function initDb(): Promise<void> {
       ON user_quest_claims(user_id);
     CREATE INDEX IF NOT EXISTS idx_quest_templates_cadence
       ON quest_templates(cadence, active);
+
+    CREATE TABLE IF NOT EXISTS user_powerup_inventory (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      retry_count INTEGER NOT NULL DEFAULT 3 CHECK (retry_count >= 0),
+      shield_count INTEGER NOT NULL DEFAULT 3 CHECK (shield_count >= 0),
+      xp_125_count INTEGER NOT NULL DEFAULT 3 CHECK (xp_125_count >= 0),
+      xp_150_count INTEGER NOT NULL DEFAULT 3 CHECK (xp_150_count >= 0),
+      xp_200_count INTEGER NOT NULL DEFAULT 3 CHECK (xp_200_count >= 0),
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS user_powerup_state (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      shield_active BOOLEAN NOT NULL DEFAULT FALSE,
+      active_multiplier NUMERIC(3,2),
+      multiplier_lessons_remaining INTEGER NOT NULL DEFAULT 0 CHECK (multiplier_lessons_remaining >= 0),
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CHECK (active_multiplier IS NULL OR active_multiplier IN (1.25, 1.50, 2.00))
+    );
+  `);
+
+  await pool.query(`
+    INSERT INTO user_powerup_inventory (user_id)
+    SELECT id FROM users
+    ON CONFLICT (user_id) DO NOTHING;
+
+    INSERT INTO user_powerup_state (user_id)
+    SELECT id FROM users
+    ON CONFLICT (user_id) DO NOTHING;
   `);
 
   await pool.query(`
@@ -296,8 +329,28 @@ export async function initDb(): Promise<void> {
   `);
 
   await pool.query(`
+    ALTER TABLE lesson_attempts ADD COLUMN IF NOT EXISTS duration_seconds INTEGER;
+    ALTER TABLE lesson_attempts ADD COLUMN IF NOT EXISTS is_disregarded BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE lesson_attempts ADD COLUMN IF NOT EXISTS disregarded_reason VARCHAR(20);
+    ALTER TABLE lesson_attempts ADD COLUMN IF NOT EXISTS experience_awarded NUMERIC(10,2) NOT NULL DEFAULT 0;
+    ALTER TABLE lesson_attempts ADD COLUMN IF NOT EXISTS xp_multiplier NUMERIC(3,2) NOT NULL DEFAULT 1;
+
+    ALTER TABLE users
+      ALTER COLUMN experience_points TYPE NUMERIC(10,2) USING experience_points::numeric;
+    ALTER TABLE users ALTER COLUMN experience_points SET DEFAULT 0;
+
+    ALTER TABLE lesson_experience_awards
+      ALTER COLUMN experience_points TYPE NUMERIC(10,2) USING experience_points::numeric;
+    ALTER TABLE lesson_experience_awards ALTER COLUMN experience_points SET DEFAULT 1;
+
     ALTER TABLE lesson_attempts
-    ADD COLUMN IF NOT EXISTS duration_seconds INTEGER;
+      DROP CONSTRAINT IF EXISTS lesson_attempts_lesson_id_user_id_attempt_number_key;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_lesson_attempts_valid_number
+      ON lesson_attempts(lesson_id, user_id, attempt_number)
+      WHERE is_disregarded = FALSE;
+    CREATE INDEX IF NOT EXISTS idx_lesson_attempts_valid_user
+      ON lesson_attempts(user_id, completed_at)
+      WHERE is_disregarded = FALSE;
   `);
 
   await pool.query(`

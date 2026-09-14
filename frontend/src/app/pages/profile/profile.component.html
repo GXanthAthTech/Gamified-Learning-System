@@ -10,6 +10,7 @@
       <button type="button" class="side-nav-button" [class.active]="activeTab === 'public'" (click)="setActiveTab('public')">Public Profile</button>
       <button type="button" class="side-nav-button" [class.active]="activeTab === 'account'" (click)="setActiveTab('account')">My Account</button>
       <button type="button" class="side-nav-button" [class.active]="activeTab === 'friends'" (click)="setActiveTab('friends')">Friends</button>
+      <button type="button" class="side-nav-button" [class.active]="activeTab === 'inventory'" (click)="setActiveTab('inventory')">Inventory</button>
       <button type="button" class="side-nav-button" [class.active]="activeTab === 'lessons'" (click)="setActiveTab('lessons')">My Lessons</button>
       <button type="button" class="side-nav-button" [class.active]="activeTab === 'classes'" (click)="setActiveTab('classes')">My Classes</button>
     </nav>
@@ -71,6 +72,66 @@
             <div class="friend-list"><article class="friend-row" *ngFor="let request of outgoingRequests()"><a class="friend-main" [routerLink]="['/profiles', request.friendCode]"><div class="friend-avatar" [ngClass]="'border-' + request.avatarBorder"><img [src]="profileService.avatarUrl(request.avatarKey)" alt=""></div><div><strong>{{ request.displayName }}</strong><span>{{ request.friendCode }} · Awaiting response</span></div></a><button mat-stroked-button type="button" (click)="cancelRequest(request.requestId)">Cancel</button></article></div>
           </ng-container>
         </section>
+      </article>
+
+      <article *ngSwitchCase="'inventory'" class="content-card inventory-panel">
+        <div class="section-title-row">
+          <div><p class="eyebrow">Inventory</p><h2>Power-ups</h2></div>
+          <span class="inventory-status" *ngIf="powerupInventory()?.isInfinite">Teacher inventory · ∞</span>
+        </div>
+        <p class="inventory-intro">Use power-ups strategically around lesson attempts. Daily quests award one power-up and weekly quests award two.</p>
+        <p class="friends-message" *ngIf="inventoryMessage()">{{ inventoryMessage() }}</p>
+        <p class="empty-state" *ngIf="inventoryLoading()">Loading inventory...</p>
+
+        <ng-container *ngIf="!inventoryLoading() && powerupInventory() as items">
+          <div class="active-effects" *ngIf="items.shieldActive || items.activeMultiplier">
+            <div *ngIf="items.shieldActive"><strong>Shield armed</strong><span>The next non-perfect score will be disregarded automatically.</span></div>
+            <div *ngIf="items.activeMultiplier as multiplier"><strong>{{ multiplier.multiplier }}× XP active</strong><span>{{ multiplier.lessonsRemaining }} XP-earning lesson clears remaining.</span></div>
+          </div>
+
+          <div class="powerup-grid">
+            <article class="powerup-card">
+              <div class="powerup-symbol">↻</div><div><p class="powerup-name">Retry</p><strong class="powerup-count">{{ powerupCount('retry') }}</strong></div>
+              <p>Discard the latest non-perfect result for a lesson. Its score, time and attempt use stop counting.</p>
+              <span class="powerup-hint">Choose an eligible lesson below.</span>
+            </article>
+
+            <article class="powerup-card">
+              <div class="powerup-symbol">◇</div><div><p class="powerup-name">Shield</p><strong class="powerup-count">{{ powerupCount('shield') }}</strong></div>
+              <p>Arm a Shield. It waits until your next non-perfect result, then disregards that result and preserves the attempt.</p>
+              <button mat-raised-button color="primary" type="button" (click)="activateShield()" [disabled]="items.shieldActive || !canUse('shield') || !!powerupAction()">{{ items.shieldActive ? 'Shield armed' : (powerupAction() === 'shield' ? 'Arming...' : 'Arm Shield') }}</button>
+            </article>
+
+            <article class="powerup-card multiplier-card">
+              <div class="powerup-symbol multiplier">1.25×</div><div><p class="powerup-name">XP Multiplier</p><strong class="powerup-count">{{ powerupCount('xp_125') }}</strong></div>
+              <p>Earn 1.25× lesson XP for the next 20 XP-earning lesson clears.</p>
+              <button mat-raised-button color="primary" type="button" (click)="activateMultiplier('xp_125')" [disabled]="!!items.activeMultiplier || !canUse('xp_125') || !!powerupAction()">{{ items.activeMultiplier?.type === 'xp_125' ? 'Active' : (powerupAction() === 'xp_125' ? 'Activating...' : 'Activate') }}</button>
+            </article>
+
+            <article class="powerup-card multiplier-card">
+              <div class="powerup-symbol multiplier">1.5×</div><div><p class="powerup-name">XP Multiplier</p><strong class="powerup-count">{{ powerupCount('xp_150') }}</strong></div>
+              <p>Earn 1.5× lesson XP for the next 10 XP-earning lesson clears.</p>
+              <button mat-raised-button color="primary" type="button" (click)="activateMultiplier('xp_150')" [disabled]="!!items.activeMultiplier || !canUse('xp_150') || !!powerupAction()">{{ items.activeMultiplier?.type === 'xp_150' ? 'Active' : (powerupAction() === 'xp_150' ? 'Activating...' : 'Activate') }}</button>
+            </article>
+
+            <article class="powerup-card multiplier-card">
+              <div class="powerup-symbol multiplier">2×</div><div><p class="powerup-name">XP Multiplier</p><strong class="powerup-count">{{ powerupCount('xp_200') }}</strong></div>
+              <p>Earn 2× lesson XP for the next 5 XP-earning lesson clears.</p>
+              <button mat-raised-button color="primary" type="button" (click)="activateMultiplier('xp_200')" [disabled]="!!items.activeMultiplier || !canUse('xp_200') || !!powerupAction()">{{ items.activeMultiplier?.type === 'xp_200' ? 'Active' : (powerupAction() === 'xp_200' ? 'Activating...' : 'Activate') }}</button>
+            </article>
+          </div>
+
+          <section class="retry-section">
+            <div><p class="eyebrow">Retry targets</p><h3>Recent non-perfect lessons</h3><p>Only the latest counted result for each lesson can be discarded.</p></div>
+            <p class="empty-state" *ngIf="items.retryEligible.length === 0">No eligible non-perfect lesson results right now.</p>
+            <div class="retry-list" *ngIf="items.retryEligible.length">
+              <article class="retry-row" *ngFor="let attempt of items.retryEligible">
+                <div><strong>{{ attempt.lessonTitle }}</strong><span>{{ attempt.percentage }}% · Attempt {{ attempt.attemptNumber }} · {{ attempt.completedAt | date:'medium' }}</span></div>
+                <button mat-stroked-button color="primary" type="button" (click)="useRetry(attempt)" [disabled]="!canUse('retry') || !!powerupAction()">{{ powerupAction() === 'retry-' + attempt.attemptId ? 'Preparing...' : 'Use Retry' }}</button>
+              </article>
+            </div>
+          </section>
+        </ng-container>
       </article>
 
       <article *ngSwitchCase="'lessons'" class="content-card"><p class="eyebrow">My Lessons</p><h2>Saved lessons</h2><p class="empty-state" *ngIf="lessons.length === 0">No lessons added yet.</p></article>

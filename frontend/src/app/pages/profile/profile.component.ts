@@ -6,8 +6,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { FriendRequest, FriendSummary, PublicProfile } from '../../models/profile.model';
 import { AuthService } from '../../services/auth.service';
 import { ProfileService } from '../../services/profile.service';
+import { PowerUpInventory, PowerUpType, RetryEligibleAttempt } from '../../models/powerup.model';
+import { PowerupService } from '../../services/powerup.service';
 
-type ProfileTab = 'public' | 'account' | 'lessons' | 'classes' | 'friends';
+type ProfileTab = 'public' | 'account' | 'inventory' | 'lessons' | 'classes' | 'friends';
 type FriendsTab = 'friends' | 'requests';
 interface LessonItem { id: number; title: string; status: string; }
 interface ClassItem { id: number; name: string; role: string; }
@@ -23,6 +25,7 @@ export class ProfileComponent implements OnInit {
   private readonly authService = inject(AuthService);
   readonly profileService = inject(ProfileService);
   private readonly router = inject(Router);
+  private readonly powerupService = inject(PowerupService);
   private readonly cdr = inject(ChangeDetectorRef);
 
   readonly user = this.authService.getStoredUser();
@@ -33,6 +36,10 @@ export class ProfileComponent implements OnInit {
   readonly friends = signal<FriendSummary[]>([]);
   readonly incomingRequests = signal<FriendRequest[]>([]);
   readonly outgoingRequests = signal<FriendRequest[]>([]);
+  readonly powerupInventory = signal<PowerUpInventory | null>(null);
+  readonly inventoryLoading = signal(false);
+  readonly inventoryMessage = signal('');
+  readonly powerupAction = signal('');
   friendSearch = '';
   profileMessage = '';
   friendsMessage = '';
@@ -49,6 +56,7 @@ export class ProfileComponent implements OnInit {
   setActiveTab(tab: ProfileTab): void {
     this.activeTab = tab;
     if (tab === 'friends') this.loadFriends();
+    if (tab === 'inventory') this.loadPowerups();
   }
 
   setFriendsTab(tab: FriendsTab): void {
@@ -111,6 +119,89 @@ export class ProfileComponent implements OnInit {
     });
   }
 
+  powerupCount(type: PowerUpType): string {
+    const state = this.powerupInventory();
+    if (!state) return '—';
+    if (state.isInfinite) return '∞';
+    const counts: Record<PowerUpType, number> = {
+      retry: state.inventory.retry,
+      shield: state.inventory.shield,
+      xp_125: state.inventory.xp125,
+      xp_150: state.inventory.xp150,
+      xp_200: state.inventory.xp200
+    };
+    return String(counts[type]);
+  }
+
+  canUse(type: PowerUpType): boolean {
+    const state = this.powerupInventory();
+    if (!state) return false;
+    if (state.isInfinite) return true;
+    const counts: Record<PowerUpType, number> = {
+      retry: state.inventory.retry,
+      shield: state.inventory.shield,
+      xp_125: state.inventory.xp125,
+      xp_150: state.inventory.xp150,
+      xp_200: state.inventory.xp200
+    };
+    return counts[type] > 0;
+  }
+
+  activateShield(): void {
+    const state = this.powerupInventory();
+    if (!state || state.shieldActive || !this.canUse('shield') || this.powerupAction()) return;
+    this.powerupAction.set('shield');
+    this.inventoryMessage.set('');
+    this.powerupService.activateShield().subscribe({
+      next: ({ message, inventory }) => {
+        this.powerupInventory.set(inventory);
+        this.inventoryMessage.set(message);
+        this.powerupAction.set('');
+      },
+      error: (error) => {
+        this.inventoryMessage.set(error.error?.message || 'Shield could not be activated.');
+        this.powerupAction.set('');
+      }
+    });
+  }
+
+  activateMultiplier(type: Extract<PowerUpType, 'xp_125' | 'xp_150' | 'xp_200'>): void {
+    const state = this.powerupInventory();
+    if (!state || state.activeMultiplier || !this.canUse(type) || this.powerupAction()) return;
+    this.powerupAction.set(type);
+    this.inventoryMessage.set('');
+    this.powerupService.activateMultiplier(type).subscribe({
+      next: ({ message, inventory }) => {
+        this.powerupInventory.set(inventory);
+        this.inventoryMessage.set(message);
+        this.powerupAction.set('');
+      },
+      error: (error) => {
+        this.inventoryMessage.set(error.error?.message || 'XP multiplier could not be activated.');
+        this.powerupAction.set('');
+      }
+    });
+  }
+
+  useRetry(attempt: RetryEligibleAttempt): void {
+    if (!this.canUse('retry') || this.powerupAction()) return;
+    if (!window.confirm(`Use a Retry on ${attempt.lessonTitle}? The ${attempt.percentage}% result and its completion time will stop counting, and the attempt slot will be restored.`)) return;
+    this.powerupAction.set(`retry-${attempt.attemptId}`);
+    this.inventoryMessage.set('');
+    this.powerupService.useRetry(attempt.attemptId).subscribe({
+      next: ({ message, lessonId, inventory }) => {
+        this.powerupInventory.set(inventory);
+        this.inventoryMessage.set(message);
+        this.powerupAction.set('');
+        this.router.navigate(['/lessons', lessonId]);
+      },
+      error: (error) => {
+        this.inventoryMessage.set(error.error?.message || 'Retry could not be used.');
+        this.powerupAction.set('');
+      }
+    });
+  }
+
   leaveClass(classId: number): void { this.classes = this.classes.filter((item) => item.id !== classId); }
 
   deleteAccount(): void {
@@ -127,6 +218,21 @@ export class ProfileComponent implements OnInit {
     this.profileService.getMyProfile().subscribe({
       next: ({ profile }) => this.profile.set(profile),
       error: (error) => this.profileMessage = error.error?.message || 'Profile could not be loaded.'
+    });
+  }
+
+  private loadPowerups(): void {
+    this.inventoryLoading.set(true);
+    this.inventoryMessage.set('');
+    this.powerupService.getInventory().subscribe({
+      next: (inventory) => {
+        this.powerupInventory.set(inventory);
+        this.inventoryLoading.set(false);
+      },
+      error: (error) => {
+        this.inventoryMessage.set(error.error?.message || 'Power-up inventory could not be loaded.');
+        this.inventoryLoading.set(false);
+      }
     });
   }
 

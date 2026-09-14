@@ -386,3 +386,5 @@ h1 {
     justify-self: start;
   }
 }
+
+.quest-rewards{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.quest-powerup{padding:4px 8px;border-radius:999px;background:#f4edff;color:#6a3db2;font-size:.76rem;font-weight:800}

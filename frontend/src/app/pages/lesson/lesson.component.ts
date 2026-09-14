@@ -144,8 +144,8 @@ export class LessonComponent implements OnDestroy {
           ...current,
           attemptsUsed: result.attemptsUsed,
           attemptsRemaining: result.attemptsRemaining,
-          bestScore: Math.max(current.bestScore ?? 0, result.score),
-          bestPercentage: Math.max(current.bestPercentage ?? 0, result.percentage)
+          bestScore: result.disregarded ? current.bestScore : Math.max(current.bestScore ?? 0, result.score),
+          bestPercentage: result.disregarded ? current.bestPercentage : Math.max(current.bestPercentage ?? 0, result.percentage)
         } : current);
       },
       error: (error) => {

@@ -266,3 +266,5 @@ h1 {
     justify-self: start;
   }
 }
+
+.reward-stack{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}.powerup-reward{background:#f4edff;color:#6a3db2}

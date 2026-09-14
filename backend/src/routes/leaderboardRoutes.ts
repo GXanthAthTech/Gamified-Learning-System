@@ -17,7 +17,8 @@ router.get('/daily-friends', async (req: AuthenticatedRequest, res: Response) =>
          SELECT la.user_id, SUM(la.score)::int AS points_earned, COUNT(*)::int AS attempts
          FROM lesson_attempts la
          JOIN friend_ids f ON f.user_id = la.user_id
-         WHERE la.completed_at >= CURRENT_DATE AND la.completed_at < CURRENT_DATE + INTERVAL '1 day'
+         WHERE la.is_disregarded = FALSE
+           AND la.completed_at >= CURRENT_DATE AND la.completed_at < CURRENT_DATE + INTERVAL '1 day'
          GROUP BY la.user_id
        )
        SELECT u.display_name, u.friend_code, u.avatar_key, COALESCE(dp.points_earned, 0)::int AS points_earned,
@@ -39,7 +40,8 @@ router.get('/daily-friends', async (req: AuthenticatedRequest, res: Response) =>
                 la.user_id, la.lesson_id, la.duration_seconds, la.percentage, la.completed_at
          FROM lesson_attempts la
          JOIN friend_ids f ON f.user_id = la.user_id
-         WHERE la.completed_at >= CURRENT_DATE AND la.completed_at < CURRENT_DATE + INTERVAL '1 day'
+         WHERE la.is_disregarded = FALSE
+           AND la.completed_at >= CURRENT_DATE AND la.completed_at < CURRENT_DATE + INTERVAL '1 day'
            AND la.percentage >= 40 AND la.duration_seconds IS NOT NULL
          ORDER BY la.user_id, la.lesson_id, la.duration_seconds ASC, la.completed_at ASC
        )

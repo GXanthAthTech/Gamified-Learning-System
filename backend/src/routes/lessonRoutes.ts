@@ -1,6 +1,7 @@
 import { Response, Router } from 'express';
 import { pool } from '../db';
 import { authenticate, AuthenticatedRequest } from '../middleware/authenticate';
+import { ensurePowerupRows } from '../powerupUtils';
 
 const router = Router();
 
@@ -94,7 +95,7 @@ router.get('/dashboard-summary', async (req: AuthenticatedRequest, res: Response
        ), best_attempts AS (
          SELECT DISTINCT ON (lesson_id) lesson_id, score, total_points, percentage, grade
          FROM lesson_attempts
-         WHERE user_id = $1 AND lesson_id IN (SELECT id FROM owned_lessons)
+         WHERE user_id = $1 AND is_disregarded = FALSE AND lesson_id IN (SELECT id FROM owned_lessons)
          ORDER BY lesson_id, score DESC, completed_at DESC
        )
        SELECT
@@ -142,7 +143,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
               MAX(a.total_points)::int AS total_points,
               MAX(a.percentage)::float AS best_percentage
        FROM lessons l
-       LEFT JOIN lesson_attempts a ON a.lesson_id = l.id AND a.user_id = $1
+       LEFT JOIN lesson_attempts a ON a.lesson_id = l.id AND a.user_id = $1 AND a.is_disregarded = FALSE
        WHERE l.owner_user_id = $1
        GROUP BY l.id
        ORDER BY l.created_at DESC, l.id DESC`,
@@ -173,7 +174,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
               MAX(a.score)::int AS best_score,
               MAX(a.percentage)::float AS best_percentage
        FROM lessons l
-       LEFT JOIN lesson_attempts a ON a.lesson_id = l.id AND a.user_id = $2
+       LEFT JOIN lesson_attempts a ON a.lesson_id = l.id AND a.user_id = $2 AND a.is_disregarded = FALSE
        WHERE l.id = $1 AND l.owner_user_id = $2
        GROUP BY l.id`, [lessonId, req.user!.id]);
     if (lessonResult.rows.length === 0) return res.status(404).json({ message: 'Lesson not found.' });
@@ -272,38 +273,117 @@ router.post('/:id/attempts', async (req: AuthenticatedRequest, res: Response) =>
   if (!Number.isInteger(lessonId)) return res.status(400).json({ message: 'Invalid lesson id.' });
   if (!Array.isArray(input.answers) || input.answers.some((answer) => !Number.isInteger(answer))) return res.status(400).json({ message: 'A valid answer is required for every question.' });
   if (!Number.isInteger(input.durationSeconds) || Number(input.durationSeconds) < 1 || Number(input.durationSeconds) > 86400) return res.status(400).json({ message: 'A valid lesson completion time is required.' });
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const lessonResult = await client.query('SELECT id, max_attempts FROM lessons WHERE id = $1 AND owner_user_id = $2 FOR UPDATE', [lessonId, req.user!.id]);
-    if (lessonResult.rows.length === 0) { await client.query('ROLLBACK'); return res.status(404).json({ message: 'Lesson not found.' }); }
-    const questionsResult = await client.query('SELECT position, correct_answer_index, points FROM lesson_questions WHERE lesson_id = $1 ORDER BY position', [lessonId]);
-    if (input.answers.length !== questionsResult.rows.length) { await client.query('ROLLBACK'); return res.status(400).json({ message: 'Please answer every question before submitting.' }); }
-    const attemptsResult = await client.query('SELECT COUNT(*)::int AS count FROM lesson_attempts WHERE lesson_id = $1 AND user_id = $2', [lessonId, req.user!.id]);
-    const attemptsUsed = attemptsResult.rows[0].count;
-    const maxAttempts = lessonResult.rows[0].max_attempts;
-    if (attemptsUsed >= maxAttempts) { await client.query('ROLLBACK'); return res.status(409).json({ message: 'No attempts remain for this lesson.' }); }
+    const userId = req.user!.id;
+    const lessonResult = await client.query(
+      'SELECT id, max_attempts FROM lessons WHERE id = $1 AND owner_user_id = $2 FOR UPDATE',
+      [lessonId, userId]
+    );
+    if (lessonResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ message: 'Lesson not found.' });
+    }
+
+    const questionsResult = await client.query(
+      'SELECT position, correct_answer_index, points FROM lesson_questions WHERE lesson_id = $1 ORDER BY position',
+      [lessonId]
+    );
+    if (input.answers.length !== questionsResult.rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ message: 'Please answer every question before submitting.' });
+    }
+
+    const attemptsResult = await client.query(
+      `SELECT COUNT(*)::int AS count
+       FROM lesson_attempts
+       WHERE lesson_id = $1 AND user_id = $2 AND is_disregarded = FALSE`,
+      [lessonId, userId]
+    );
+    const attemptsUsed = Number(attemptsResult.rows[0].count);
+    const maxAttempts = Number(lessonResult.rows[0].max_attempts);
+    if (attemptsUsed >= maxAttempts) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ message: 'No attempts remain for this lesson.' });
+    }
+
     let score = 0;
     let totalPoints = 0;
     questionsResult.rows.forEach((question, index) => {
-      totalPoints += question.points;
-      if (input.answers![index] === question.correct_answer_index) score += question.points;
+      totalPoints += Number(question.points);
+      if (input.answers![index] === question.correct_answer_index) score += Number(question.points);
     });
     const percentage = Number(((score / totalPoints) * 100).toFixed(2));
     const grade = gradeFor(percentage);
     const attemptNumber = attemptsUsed + 1;
-    const saved = await client.query(
-      `INSERT INTO lesson_attempts (lesson_id, user_id, attempt_number, answers, score, total_points, percentage, grade, duration_seconds)
-       VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,$9)
-       RETURNING id, attempt_number, score, total_points, percentage::float, grade, completed_at, duration_seconds`,
-      [lessonId, req.user!.id, attemptNumber, JSON.stringify(input.answers), score, totalPoints, percentage, grade, input.durationSeconds]);
 
+    await ensurePowerupRows(client, userId);
+    const powerupStateResult = await client.query(
+      `SELECT shield_active, active_multiplier::float, multiplier_lessons_remaining
+       FROM user_powerup_state
+       WHERE user_id = $1
+       FOR UPDATE`,
+      [userId]
+    );
+    const powerupState = powerupStateResult.rows[0];
     const userProgressResult = await client.query(
-      `SELECT experience_points, current_streak, longest_streak, last_lesson_date
+      `SELECT experience_points::float, current_streak, longest_streak, last_lesson_date
        FROM users WHERE id = $1 FOR UPDATE`,
-      [req.user!.id]
+      [userId]
     );
     const userProgress = userProgressResult.rows[0];
+
+    // A Shield stays armed through perfect scores and is consumed only by the
+    // next non-perfect result. The protected attempt is retained for audit but
+    // excluded from attempts, quests, tracking and leaderboards.
+    const shieldProtected = Boolean(powerupState.shield_active) && percentage < 100;
+    if (shieldProtected) {
+      const saved = await client.query(
+        `INSERT INTO lesson_attempts
+          (lesson_id, user_id, attempt_number, answers, score, total_points, percentage, grade,
+           duration_seconds, is_disregarded, disregarded_reason, experience_awarded, xp_multiplier)
+         VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,$9,TRUE,'shield',0,1)
+         RETURNING id, attempt_number, score, total_points, percentage::float, grade, completed_at, duration_seconds`,
+        [lessonId, userId, attemptNumber, JSON.stringify(input.answers), score, totalPoints, percentage, grade, input.durationSeconds]
+      );
+      await client.query(
+        `UPDATE user_powerup_state
+         SET shield_active = FALSE, updated_at = CURRENT_TIMESTAMP
+         WHERE user_id = $1`,
+        [userId]
+      );
+      await client.query('COMMIT');
+      const row = saved.rows[0];
+      return res.status(201).json({
+        message: 'Shield used. This non-perfect result was disregarded and did not consume an attempt.',
+        result: {
+          id: row.id,
+          attemptNumber,
+          score: row.score,
+          totalPoints: row.total_points,
+          percentage: row.percentage,
+          grade: row.grade,
+          completedAt: row.completed_at,
+          durationSeconds: row.duration_seconds,
+          attemptsUsed,
+          attemptsRemaining: maxAttempts - attemptsUsed,
+          passed: percentage >= 40,
+          disregarded: true,
+          disregardedReason: 'shield',
+          shieldProtected: true,
+          experienceAwarded: 0,
+          xpMultiplierApplied: 1,
+          xpMultiplierLessonsRemaining: Number(powerupState.multiplier_lessons_remaining ?? 0),
+          progression: progressionFromExperience(Number(userProgress.experience_points)),
+          currentStreak: Number(userProgress.current_streak),
+          longestStreak: Number(userProgress.longest_streak),
+          achievementsAwarded: 0
+        }
+      });
+    }
+
     const today = new Date().toISOString().slice(0, 10);
     const lastLessonDate = userProgress.last_lesson_date
       ? new Date(userProgress.last_lesson_date).toISOString().slice(0, 10)
@@ -312,63 +392,107 @@ router.post('/:id/attempts', async (req: AuthenticatedRequest, res: Response) =>
     yesterday.setUTCDate(yesterday.getUTCDate() - 1);
     const yesterdayString = yesterday.toISOString().slice(0, 10);
 
-    let currentStreak = userProgress.current_streak;
+    let currentStreak = Number(userProgress.current_streak);
     if (lastLessonDate !== today) {
       currentStreak = lastLessonDate === yesterdayString ? currentStreak + 1 : 1;
     }
-    const longestStreak = Math.max(userProgress.longest_streak, currentStreak);
+    const longestStreak = Math.max(Number(userProgress.longest_streak), currentStreak);
 
     let experienceAwarded = 0;
+    let xpMultiplierApplied = 1;
+    let xpMultiplierLessonsRemaining = Number(powerupState.multiplier_lessons_remaining ?? 0);
     if (percentage >= 40) {
+      const activeMultiplier = powerupState.active_multiplier == null ? 1 : Number(powerupState.active_multiplier);
+      const potentialAward = Number(activeMultiplier.toFixed(2));
       const xpAward = await client.query(
         `INSERT INTO lesson_experience_awards (user_id, lesson_id, experience_points)
-         VALUES ($1, $2, 1)
+         VALUES ($1, $2, $3)
          ON CONFLICT (user_id, lesson_id) DO NOTHING
-         RETURNING experience_points`,
-        [req.user!.id, lessonId]
+         RETURNING experience_points::float`,
+        [userId, lessonId, potentialAward]
       );
-      experienceAwarded = xpAward.rows[0]?.experience_points ?? 0;
+      if (xpAward.rows.length) {
+        experienceAwarded = Number(xpAward.rows[0].experience_points);
+        xpMultiplierApplied = activeMultiplier;
+        if (activeMultiplier > 1 && xpMultiplierLessonsRemaining > 0) {
+          xpMultiplierLessonsRemaining = Math.max(0, xpMultiplierLessonsRemaining - 1);
+          await client.query(
+            `UPDATE user_powerup_state
+             SET active_multiplier = CASE WHEN $1 = 0 THEN NULL ELSE active_multiplier END,
+                 multiplier_lessons_remaining = $1,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE user_id = $2`,
+            [xpMultiplierLessonsRemaining, userId]
+          );
+        }
+      }
     }
 
-    const newExperiencePoints = userProgress.experience_points + experienceAwarded;
+    const newExperiencePoints = Number((Number(userProgress.experience_points) + experienceAwarded).toFixed(2));
     await client.query(
       `UPDATE users
        SET experience_points = $1, current_streak = $2, longest_streak = $3, last_lesson_date = CURRENT_DATE
        WHERE id = $4`,
-      [newExperiencePoints, currentStreak, longestStreak, req.user!.id]
+      [newExperiencePoints, currentStreak, longestStreak, userId]
+    );
+
+    const saved = await client.query(
+      `INSERT INTO lesson_attempts
+        (lesson_id, user_id, attempt_number, answers, score, total_points, percentage, grade,
+         duration_seconds, is_disregarded, experience_awarded, xp_multiplier)
+       VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,$9,FALSE,$10,$11)
+       RETURNING id, attempt_number, score, total_points, percentage::float, grade, completed_at, duration_seconds`,
+      [lessonId, userId, attemptNumber, JSON.stringify(input.answers), score, totalPoints, percentage, grade,
+        input.durationSeconds, experienceAwarded, xpMultiplierApplied]
     );
 
     const achievementCodes = ['FIRST_LESSON'];
     if (percentage >= 40) achievementCodes.push('FIRST_PASS');
     if (currentStreak >= 3) achievementCodes.push('STREAK_3');
     if (levelFromExperience(newExperiencePoints) >= 5) achievementCodes.push('LEVEL_5');
-
     const awardedAchievements = await client.query(
       `INSERT INTO user_achievements (user_id, achievement_id)
        SELECT $1, id FROM achievements WHERE code = ANY($2::text[])
        ON CONFLICT (user_id, achievement_id) DO NOTHING
        RETURNING achievement_id`,
-      [req.user!.id, achievementCodes]
+      [userId, achievementCodes]
     );
 
     await client.query('COMMIT');
     const row = saved.rows[0];
-    return res.status(201).json({ message: 'Lesson result saved.', result: {
-      id: row.id, attemptNumber: row.attempt_number, score: row.score, totalPoints: row.total_points,
-      percentage: row.percentage, grade: row.grade, completedAt: row.completed_at, durationSeconds: row.duration_seconds,
-      attemptsUsed: attemptNumber, attemptsRemaining: maxAttempts - attemptNumber,
-      passed: percentage >= 40,
-      experienceAwarded,
-      progression: progressionFromExperience(newExperiencePoints),
-      currentStreak,
-      longestStreak,
-      achievementsAwarded: awardedAchievements.rowCount ?? 0
-    }});
+    return res.status(201).json({
+      message: 'Lesson result saved.',
+      result: {
+        id: row.id,
+        attemptNumber: row.attempt_number,
+        score: row.score,
+        totalPoints: row.total_points,
+        percentage: row.percentage,
+        grade: row.grade,
+        completedAt: row.completed_at,
+        durationSeconds: row.duration_seconds,
+        attemptsUsed: attemptNumber,
+        attemptsRemaining: maxAttempts - attemptNumber,
+        passed: percentage >= 40,
+        disregarded: false,
+        disregardedReason: null,
+        shieldProtected: false,
+        experienceAwarded,
+        xpMultiplierApplied,
+        xpMultiplierLessonsRemaining,
+        progression: progressionFromExperience(newExperiencePoints),
+        currentStreak,
+        longestStreak,
+        achievementsAwarded: awardedAchievements.rowCount ?? 0
+      }
+    });
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('Save attempt error:', error);
     return res.status(500).json({ message: 'The lesson result could not be saved.' });
-  } finally { client.release(); }
+  } finally {
+    client.release();
+  }
 });
 
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {

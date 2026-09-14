@@ -2,6 +2,7 @@ import { Response, Router } from 'express';
 import { PoolClient } from 'pg';
 import { pool } from '../db';
 import { authenticate, AuthenticatedRequest } from '../middleware/authenticate';
+import { addPowerup, ensurePowerupRows, getAccountType, questPowerupReward } from '../powerupUtils';
 
 const router = Router();
 router.use(authenticate);
@@ -127,10 +128,12 @@ async function loadStats(
            WHERE previous.user_id = la.user_id
              AND previous.lesson_id = la.lesson_id
              AND previous.attempt_number < la.attempt_number
+             AND previous.is_disregarded = FALSE
          ) AS previous_best
        FROM lesson_attempts la
        JOIN lessons l ON l.id = la.lesson_id
        WHERE la.user_id = $1
+         AND la.is_disregarded = FALSE
          AND ($2::date IS NULL OR la.completed_at >= $2::date)
          AND ($3::date IS NULL OR la.completed_at < $3::date)
      )
@@ -223,7 +226,8 @@ function mapQuest(
     target: template.target_value,
     completed: progress >= template.target_value,
     claimed: claimed.has(`${template.id}:${periodKey}`),
-    rewardXp: template.reward_xp
+    rewardXp: template.reward_xp,
+    rewardPowerUp: questPowerupReward(template.code, template.cadence)
   };
 }
 
@@ -352,12 +356,29 @@ router.post('/:code/claim', async (req: AuthenticatedRequest, res: Response) => 
       [template.reward_xp, req.user!.id]
     );
 
+    const powerUpReward = questPowerupReward(template.code, template.cadence);
+    let powerUpInfinite = false;
+    if (powerUpReward) {
+      await ensurePowerupRows(client, req.user!.id);
+      const accountType = await getAccountType(client, req.user!.id);
+      powerUpInfinite = accountType === 'teacher';
+      if (!powerUpInfinite) {
+        await addPowerup(client, req.user!.id, powerUpReward.type, powerUpReward.quantity);
+      }
+    }
+
     await client.query('COMMIT');
     const experiencePoints = Number(userResult.rows[0].experience_points);
+    const powerUpMessage = powerUpReward
+      ? powerUpInfinite
+        ? ` · ${powerUpReward.label} inventory remains unlimited`
+        : ` · +${powerUpReward.quantity} ${powerUpReward.label}`
+      : '';
     return res.json({
-      message: `Quest complete! +${template.reward_xp} XP`,
+      message: `Quest complete! +${template.reward_xp} XP${powerUpMessage}`,
       questCode: template.code,
       rewardXp: template.reward_xp,
+      powerUpReward: powerUpReward ? { ...powerUpReward, infinite: powerUpInfinite } : null,
       progression: progressionFromExperience(experiencePoints)
     });
   } catch (error) {

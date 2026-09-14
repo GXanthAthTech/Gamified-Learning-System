@@ -7,6 +7,7 @@ import profileRoutes from './routes/profileRoutes';
 import teacherRoutes from './routes/teacherRoutes';
 import leaderboardRoutes from './routes/leaderboardRoutes';
 import questRoutes from './routes/questRoutes';
+import powerupRoutes from './routes/powerupRoutes';
 import { initDb } from './initDb';
 import { pool } from './db';
 
@@ -29,6 +30,7 @@ app.use('/api/profiles', profileRoutes);
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/leaderboards', leaderboardRoutes);
 app.use('/api/quests', questRoutes);
+app.use('/api/powerups', powerupRoutes);
 
 app.get('/health', async (_req, res) => {
   try {

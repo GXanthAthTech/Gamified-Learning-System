@@ -66,7 +66,12 @@ export interface LessonResult {
   attemptsUsed: number;
   attemptsRemaining: number;
   passed: boolean;
+  disregarded?: boolean;
+  disregardedReason?: 'shield' | 'retry' | null;
+  shieldProtected?: boolean;
   experienceAwarded: number;
+  xpMultiplierApplied?: number;
+  xpMultiplierLessonsRemaining?: number;
   progression: Progression;
   currentStreak: number;
   longestStreak: number;
