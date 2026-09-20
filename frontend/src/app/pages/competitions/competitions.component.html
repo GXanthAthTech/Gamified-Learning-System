@@ -1,0 +1,181 @@
+<main class="competitions-page">
+  <ng-container *ngIf="!detail(); else detailView">
+    <header class="page-hero">
+      <div>
+        <p class="eyebrow">Competitions</p>
+        <h1>Learning competitions</h1>
+        <p>Join teacher-created quiz series and compare final scores on a competition-specific leaderboard.</p>
+      </div>
+      <button *ngIf="isTeacher()" mat-raised-button color="primary" type="button" (click)="toggleCreate()">
+        {{ createOpen() ? 'Close creator' : 'Create competition' }}
+      </button>
+    </header>
+
+    <p *ngIf="successMessage()" class="message success">{{ successMessage() }}</p>
+    <p *ngIf="errorMessage()" class="message error">{{ errorMessage() }}</p>
+
+    <mat-card *ngIf="isTeacher() && createOpen()" class="creator-card">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Teacher tools</p>
+          <h2>Create a competition</h2>
+        </div>
+        <span class="rule-chip">1 attempt · no power-ups</span>
+      </div>
+
+      <div class="form-grid">
+        <label class="field wide">Title<input [(ngModel)]="form.title" maxlength="160" placeholder="e.g. September Mathematics Cup" /></label>
+        <label class="field wide">Description<textarea [(ngModel)]="form.description" rows="3" placeholder="What should students know before entering?"></textarea></label>
+        <label class="field">Available from<input type="datetime-local" [(ngModel)]="form.availableFrom" /></label>
+        <label class="field">Available until<input type="datetime-local" [(ngModel)]="form.availableUntil" /></label>
+        <label class="field">Registration deadline <span>(optional)</span><input type="datetime-local" [(ngModel)]="form.registrationDeadline" /></label>
+        <label class="field">Required level <span>(optional)</span><input type="number" min="0" [(ngModel)]="form.requiredLevel" placeholder="Any level" /></label>
+        <label class="field">Maximum participants <span>(optional)</span><input type="number" min="1" [(ngModel)]="form.maxParticipants" placeholder="Unlimited" /></label>
+        <label class="field">Personal time limit, minutes <span>(optional)</span><input type="number" min="1" max="1440" [(ngModel)]="form.participantTimeLimitMinutes" placeholder="Use full availability window" /></label>
+        <label class="field">Leaderboard visibility
+          <select [(ngModel)]="form.leaderboardVisibility">
+            <option value="live">Live during competition</option>
+            <option value="final">Reveal after competition ends</option>
+          </select>
+        </label>
+        <label class="check-field"><input type="checkbox" [(ngModel)]="form.requireSequence" /><span><strong>Require quiz sequence</strong><small>Students complete the selected quizzes in the listed order.</small></span></label>
+      </div>
+
+      <div class="quiz-picker-heading">
+        <div><h3>Included quizzes</h3><p>Select one or as many active quizzes as needed. A snapshot is saved when the competition is created; sequence mode follows the order shown here.</p></div>
+        <div class="picker-actions"><button type="button" (click)="selectAllQuizzes()">Select all</button><button type="button" (click)="clearQuizSelection()">Clear</button></div>
+      </div>
+
+      <div class="quiz-picker" *ngIf="teacherQuizzes().length; else noTeacherQuizzes">
+        <label class="quiz-choice" *ngFor="let quiz of teacherQuizzes()" [class.selected]="selectedQuizIds().has(quiz.id)">
+          <input type="checkbox" [checked]="selectedQuizIds().has(quiz.id)" (change)="toggleQuiz(quiz.id)" />
+          <span class="quiz-choice-copy"><strong>{{ quiz.title }}</strong><small>{{ quiz.questionCount }} questions · {{ quiz.totalPoints }} pts<span *ngIf="quiz.timeLimitMinutes"> · {{ quiz.timeLimitMinutes }} min timer</span></small></span>
+        </label>
+      </div>
+      <ng-template #noTeacherQuizzes><p class="empty-state">Create at least one active lesson with quiz questions before creating a competition.</p></ng-template>
+
+      <div class="creator-footer">
+        <span>{{ selectedQuizIds().size }} quiz{{ selectedQuizIds().size === 1 ? '' : 'zes' }} selected</span>
+        <button mat-raised-button color="primary" type="button" [disabled]="actionBusy() || selectedQuizIds().size === 0" (click)="createCompetition()">
+          {{ actionBusy() ? 'Creating...' : 'Create competition' }}
+        </button>
+      </div>
+    </mat-card>
+
+    <p *ngIf="loading()" class="loading-state">Loading competitions...</p>
+
+    <ng-container *ngIf="!loading()">
+      <section class="competition-section" *ngIf="liveCompetitions().length">
+        <div class="section-heading"><div><p class="eyebrow">Open now</p><h2>Live competitions</h2></div></div>
+        <div class="competition-grid">
+          <ng-container *ngFor="let competition of liveCompetitions()"><ng-container *ngTemplateOutlet="competitionCard; context: { $implicit: competition }"></ng-container></ng-container>
+        </div>
+      </section>
+
+      <section class="competition-section" *ngIf="scheduledCompetitions().length">
+        <div class="section-heading"><div><p class="eyebrow">Coming up</p><h2>Scheduled competitions</h2></div></div>
+        <div class="competition-grid">
+          <ng-container *ngFor="let competition of scheduledCompetitions()"><ng-container *ngTemplateOutlet="competitionCard; context: { $implicit: competition }"></ng-container></ng-container>
+        </div>
+      </section>
+
+      <section class="competition-section" *ngIf="endedCompetitions().length">
+        <div class="section-heading"><div><p class="eyebrow">Archive</p><h2>Finished competitions</h2></div></div>
+        <div class="competition-grid">
+          <ng-container *ngFor="let competition of endedCompetitions()"><ng-container *ngTemplateOutlet="competitionCard; context: { $implicit: competition }"></ng-container></ng-container>
+        </div>
+      </section>
+
+      <p class="empty-state" *ngIf="competitions().length === 0">No competitions have been created yet.</p>
+    </ng-container>
+
+    <ng-template #competitionCard let-competition>
+      <mat-card class="competition-card">
+        <div class="card-top"><span class="status-chip" [class.live]="competition.status === 'live'">{{ competition.status }}</span><span *ngIf="competition.registered" class="registered-chip">Registered</span></div>
+        <h3>{{ competition.title }}</h3>
+        <p class="description">{{ competition.description || 'Teacher-created quiz competition.' }}</p>
+        <div class="competition-meta">
+          <span>{{ competition.quizCount }} quiz{{ competition.quizCount === 1 ? '' : 'zes' }}</span>
+          <span>{{ competition.participantCount }} registered</span>
+          <span *ngIf="competition.requiredLevel !== null">Level {{ competition.requiredLevel }}+</span>
+        </div>
+        <p class="teacher-line">Created by {{ competition.teacherName }}</p>
+        <p class="date-line">{{ formatDate(competition.availableFrom) }} → {{ formatDate(competition.availableUntil) }}</p>
+        <a mat-raised-button color="primary" [routerLink]="['/competitions', competition.id]">View competition</a>
+      </mat-card>
+    </ng-template>
+  </ng-container>
+
+  <ng-template #detailView>
+    <ng-container *ngIf="detail() as competition">
+      <a class="back-link" routerLink="/competitions">← All competitions</a>
+      <header class="detail-hero">
+        <div>
+          <div class="hero-chip-row"><span class="status-chip" [class.live]="competition.status === 'live'">{{ competition.status }}</span><span class="rule-chip">1 attempt · no power-ups</span></div>
+          <h1>{{ competition.title }}</h1>
+          <p>{{ competition.description || 'Teacher-created quiz competition.' }}</p>
+          <p class="teacher-line">Created by {{ competition.teacherName }}</p>
+        </div>
+        <div class="detail-actions" *ngIf="!isTeacher()">
+          <button *ngIf="!competition.registered" mat-raised-button color="primary" type="button" [disabled]="!!joinDisabledReason(competition) || actionBusy()" (click)="joinCompetition()">
+            {{ actionBusy() ? 'Registering...' : (joinDisabledReason(competition) || 'Sign up') }}
+          </button>
+          <button *ngIf="competition.canStart" mat-raised-button color="primary" type="button" [disabled]="actionBusy()" (click)="startCompetition()">Start competition</button>
+          <span *ngIf="competition.registration?.completedAt" class="completed-badge">Competition completed</span>
+        </div>
+      </header>
+
+      <p *ngIf="successMessage()" class="message success">{{ successMessage() }}</p>
+      <p *ngIf="errorMessage()" class="message error">{{ errorMessage() }}</p>
+
+      <section class="facts-grid">
+        <mat-card><span>Availability</span><strong>{{ formatDate(competition.availableFrom) }}</strong><small>to {{ formatDate(competition.availableUntil) }}</small></mat-card>
+        <mat-card><span>Entry</span><strong>{{ competition.requiredLevel === null ? 'Any level' : 'Level ' + competition.requiredLevel + '+' }}</strong><small>{{ competition.maxParticipants === null ? 'No participant cap' : competition.maxParticipants + ' participant cap' }}</small></mat-card>
+        <mat-card><span>Format</span><strong>{{ competition.quizCount }} quizzes</strong><small>{{ competition.requireSequence ? 'Fixed sequence' : 'Any order' }}</small></mat-card>
+        <mat-card><span>Timing</span><strong>{{ competition.participantTimeLimitMinutes ? competition.participantTimeLimitMinutes + ' min' : 'Full window' }}</strong><small>Individual quiz timers still apply</small></mat-card>
+      </section>
+
+      <div class="registered-note" *ngIf="competition.registration && !competition.registration.startedAt">
+        You are registered. The competition can be started once its availability window opens.
+      </div>
+      <div class="registered-note active" *ngIf="competition.registration?.effectiveDeadline && !competition.registration?.completedAt">
+        Your attempt deadline is {{ formatDate(competition.registration?.effectiveDeadline || null) }}. Leaving the page does not pause the timer.
+      </div>
+
+      <section class="detail-grid">
+        <div class="quiz-series">
+          <div class="section-heading"><div><p class="eyebrow">Competition series</p><h2>Quizzes</h2><p>{{ competition.progress.completedQuizzes }}/{{ competition.progress.totalQuizzes }} submitted</p></div></div>
+          <mat-card class="series-row" *ngFor="let quiz of competition.quizzes">
+            <div class="series-index">{{ quiz.position + 1 }}</div>
+            <div class="series-copy">
+              <h3>{{ quiz.title }}</h3>
+              <p>{{ quiz.description }}</p>
+              <span>{{ quiz.totalPoints }} pts · about {{ quiz.estimatedMinutes }} min<span *ngIf="quiz.timeLimitMinutes"> · {{ quiz.timeLimitMinutes }} min quiz timer</span></span>
+              <div *ngIf="quiz.result" class="result-line">Submitted: {{ quiz.result.score }}/{{ quiz.result.totalPoints }} · {{ quiz.result.percentage | number:'1.0-1' }}%</div>
+            </div>
+            <div class="series-action">
+              <span *ngIf="quiz.attempted" class="done-mark">Done</span>
+              <span *ngIf="!quiz.attempted && quiz.locked" class="locked-mark">Locked</span>
+              <a *ngIf="competition.registration?.startedAt && !competition.registration?.completedAt && !quiz.attempted && !quiz.locked && competition.status === 'live'"
+                 mat-raised-button color="primary" [routerLink]="['/competitions', competition.id, 'quizzes', quiz.id]">Open quiz</a>
+            </div>
+          </mat-card>
+        </div>
+
+        <aside class="leaderboard-panel">
+          <div class="section-heading"><div><p class="eyebrow">Leaderboard</p><h2>Standings</h2></div><span class="visibility-note">{{ competition.leaderboardVisibility === 'live' ? 'Live' : 'Final reveal' }}</span></div>
+          <p *ngIf="leaderboardLoading()">Loading standings...</p>
+          <p *ngIf="leaderboardMessage()" class="empty-state">{{ leaderboardMessage() }}</p>
+          <div class="leaderboard-list" *ngIf="!leaderboardLoading() && !leaderboardMessage()">
+            <div class="leaderboard-row" *ngFor="let entry of leaderboard()" [class.current-user]="entry.isCurrentUser">
+              <strong class="rank">#{{ entry.rank }}</strong>
+              <div class="leader-name"><strong>{{ entry.displayName }}</strong><span>{{ entry.quizzesCompleted }}/{{ entry.totalQuizzes }} quizzes<span *ngIf="entry.complete"> · {{ formatDuration(entry.totalDurationSeconds) }}</span></span></div>
+              <div class="leader-score"><strong>{{ entry.score }}/{{ entry.totalPossible }}</strong><span>{{ entry.percentage | number:'1.0-1' }}%</span></div>
+            </div>
+            <p class="empty-state" *ngIf="leaderboard().length === 0">No students have registered yet.</p>
+          </div>
+        </aside>
+      </section>
+    </ng-container>
+  </ng-template>
+</main>

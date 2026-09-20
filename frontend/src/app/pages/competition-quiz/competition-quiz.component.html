@@ -1,0 +1,68 @@
+<main class="competition-quiz-page">
+  <p *ngIf="loading()" class="loading-state">Loading competition quiz...</p>
+
+  <div *ngIf="errorMessage() && !quiz()" class="message error">{{ errorMessage() }} <a [routerLink]="['/competitions', competitionId]">Return to competition</a></div>
+
+  <ng-container *ngIf="quiz() as activeQuiz">
+    <header class="quiz-hero">
+      <div>
+        <a class="back-link" [routerLink]="['/competitions', activeQuiz.competitionId]">← Competition overview</a>
+        <div class="chip-row"><span>Competition quiz {{ activeQuiz.position + 1 }}</span><span>One attempt only</span><span>No power-ups</span></div>
+        <h1>{{ activeQuiz.title }}</h1>
+        <p>{{ activeQuiz.description }}</p>
+      </div>
+      <div class="timer" [class.warning]="(remainingSeconds() ?? 9999) <= 60">
+        <span>{{ timedOut() ? 'Time expired' : 'Time remaining' }}</span>
+        <strong>{{ timerText() }}</strong>
+      </div>
+    </header>
+
+    <div *ngIf="errorMessage()" class="message error">{{ errorMessage() }}</div>
+
+    <section *ngIf="!result(); else resultView" class="quiz-shell">
+      <div class="question-progress">
+        <span>Question {{ currentQuestionIndex() + 1 }} of {{ activeQuiz.questions.length }}</span>
+        <div class="progress-track"><span [style.width.%]="((currentQuestionIndex() + 1) / activeQuiz.questions.length) * 100"></span></div>
+      </div>
+
+      <div class="question-card" *ngIf="currentQuestion() as question">
+        <div class="question-heading"><span>{{ question.points }} pt{{ question.points === 1 ? '' : 's' }}</span><h2>{{ question.prompt }}</h2></div>
+        <div class="options-list">
+          <button
+            type="button"
+            class="option"
+            *ngFor="let option of question.options; let optionIndex = index"
+            [class.selected]="answers()[currentQuestionIndex()] === optionIndex"
+            [disabled]="submitting() || timedOut()"
+            (click)="selectAnswer(optionIndex)"
+          >
+            <span class="option-letter">{{ ['A','B','C','D','E','F'][optionIndex] || (optionIndex + 1) }}</span>
+            <span>{{ option }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="quiz-actions">
+        <button mat-button type="button" (click)="previous()" [disabled]="currentQuestionIndex() === 0 || submitting()">Previous</button>
+        <button mat-button type="button" *ngIf="currentQuestionIndex() < activeQuiz.questions.length - 1" (click)="next()" [disabled]="submitting()">Next question</button>
+        <button mat-raised-button color="primary" type="button" *ngIf="currentQuestionIndex() === activeQuiz.questions.length - 1" (click)="submit()" [disabled]="!allAnswered() || submitting() || timedOut()">
+          {{ submitting() ? 'Submitting...' : 'Submit final attempt' }}
+        </button>
+      </div>
+      <p class="final-warning">Competition submissions are final. Retry, Shield and XP Multiplier power-ups are disabled.</p>
+    </section>
+
+    <ng-template #resultView>
+      <section class="result-card" *ngIf="result() as quizResult">
+        <p class="eyebrow">Attempt recorded</p>
+        <h2>{{ quizResult.score }}/{{ quizResult.totalPoints }} points</h2>
+        <div class="result-percent">{{ quizResult.percentage | number:'1.0-1' }}%</div>
+        <p>{{ quizResult.competitionComplete ? 'You have completed every quiz in this competition.' : 'This quiz is complete and cannot be attempted again.' }}</p>
+        <div class="result-actions">
+          <a *ngIf="!quizResult.competitionComplete && quizResult.nextQuizId" mat-raised-button color="primary" [routerLink]="['/competitions', activeQuiz.competitionId, 'quizzes', quizResult.nextQuizId]">Next quiz</a>
+          <a mat-button [routerLink]="['/competitions', activeQuiz.competitionId]">View competition</a>
+        </div>
+      </section>
+    </ng-template>
+  </ng-container>
+</main>
