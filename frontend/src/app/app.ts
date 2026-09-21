@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { MatButtonModule } from '@angular/material/button';
@@ -8,6 +8,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 
 import { AuthDialogComponent } from './components/auth-dialog/auth-dialog.component';
 import { AuthService } from './services/auth.service';
+import { MessageService } from './services/message.service';
 
 @Component({
   selector: 'app-root',
@@ -29,6 +30,19 @@ export class App {
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
+  private readonly messageService = inject(MessageService);
+
+  readonly messageUnreadCount = this.messageService.unreadCount;
+
+  constructor() {
+    effect(() => {
+      if (this.authService.currentUser()) {
+        this.messageService.startUnreadPolling();
+      } else {
+        this.messageService.stopUnreadPolling();
+      }
+    });
+  }
 
   isLoggedIn(): boolean {
     return this.authService.isLoggedIn();

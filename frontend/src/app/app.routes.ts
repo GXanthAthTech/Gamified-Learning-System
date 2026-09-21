@@ -13,6 +13,7 @@ import { LeaderboardComponent } from './pages/leaderboard/leaderboard.component'
 import { StudentRegistryComponent } from './pages/student-registry/student-registry.component';
 import { CompetitionsComponent } from './pages/competitions/competitions.component';
 import { CompetitionQuizComponent } from './pages/competition-quiz/competition-quiz.component';
+import { MessagesComponent } from './pages/messages/messages.component';
 import { teacherGuard } from './guards/teacher.guard';
 
 export const routes: Routes = [
@@ -24,6 +25,7 @@ export const routes: Routes = [
   { path: 'friend-challenge', component: DailyLeaderboardsComponent, canActivate: [authGuard] },
   { path: 'quests', component: QuestBoardComponent, canActivate: [authGuard] },
   { path: 'competitions', component: CompetitionsComponent, canActivate: [authGuard] },
+  { path: 'messages', component: MessagesComponent, canActivate: [authGuard] },
   { path: 'competitions/:id', component: CompetitionsComponent, canActivate: [authGuard] },
   { path: 'competitions/:id/quizzes/:quizId', component: CompetitionQuizComponent, canActivate: [authGuard] },
   { path: 'private-leaderboards', component: LeaderboardComponent, canActivate: [authGuard, teacherGuard] },

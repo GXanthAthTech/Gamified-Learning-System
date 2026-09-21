@@ -1,0 +1,190 @@
+<main class="messages-page">
+  <header class="page-hero">
+    <div>
+      <p class="eyebrow">Communication</p>
+      <h1>Messages</h1>
+      <p *ngIf="isTeacher()">Message students directly or send an announcement to every student account.</p>
+      <p *ngIf="!isTeacher()">Message a teacher directly and keep track of teacher announcements.</p>
+    </div>
+  </header>
+
+  <div class="message success" *ngIf="successMessage()">{{ successMessage() }}</div>
+  <div class="message error" *ngIf="errorMessage()">{{ errorMessage() }}</div>
+
+  <nav class="tabs" aria-label="Message sections">
+    <button type="button" [class.active]="activeTab() === 'direct'" (click)="setTab('direct')">Direct messages</button>
+    <button type="button" [class.active]="activeTab() === 'secondary'" (click)="setTab('secondary')">
+      {{ isTeacher() ? 'Student notifications' : 'Notifications' }}
+      <span class="tab-count" *ngIf="!isTeacher() && unreadNotifications()">{{ unreadNotifications() }}</span>
+    </button>
+  </nav>
+
+  <section class="direct-layout" *ngIf="activeTab() === 'direct'">
+    <aside class="contacts-panel">
+      <div class="contacts-heading">
+        <div>
+          <p class="eyebrow">{{ isTeacher() ? 'Students' : 'Teachers' }}</p>
+          <h2>Conversations</h2>
+        </div>
+      </div>
+
+      <input
+        class="contact-search"
+        type="search"
+        placeholder="Search by name"
+        [ngModel]="contactSearch()"
+        (ngModelChange)="contactSearch.set($event)"
+        aria-label="Search message contacts"
+      />
+
+      <p class="loading-text" *ngIf="loadingContacts()">Loading contacts...</p>
+      <div class="contact-list" *ngIf="!loadingContacts()">
+        <button
+          class="contact-row"
+          type="button"
+          *ngFor="let contact of filteredContacts()"
+          [class.active]="selectedContact()?.id === contact.id"
+          (click)="selectContact(contact)"
+        >
+          <span class="contact-avatar">{{ contact.displayName.charAt(0).toUpperCase() }}</span>
+          <span class="contact-copy">
+            <span class="contact-name-line">
+              <strong>{{ contact.displayName }}</strong>
+              <span class="unread-pill" *ngIf="contact.unreadCount">{{ contact.unreadCount }}</span>
+            </span>
+            <span class="contact-preview">
+              <ng-container *ngIf="contact.latestMessageIsMine && contact.latestMessage">You: </ng-container>{{ preview(contact.latestMessage) }}
+            </span>
+            <small *ngIf="contact.latestMessageAt">{{ formatDate(contact.latestMessageAt) }}</small>
+          </span>
+        </button>
+        <p class="empty-state" *ngIf="filteredContacts().length === 0">
+          {{ contactSearch() ? 'No matching contacts.' : (isTeacher() ? 'No student accounts are available yet.' : 'No teacher accounts are available yet.') }}
+        </p>
+      </div>
+    </aside>
+
+    <section class="conversation-panel" *ngIf="selectedContact() as contact; else noConversation">
+      <header class="conversation-header">
+        <div class="contact-avatar large">{{ contact.displayName.charAt(0).toUpperCase() }}</div>
+        <div>
+          <p class="eyebrow">{{ contact.accountType }}</p>
+          <h2>{{ contact.displayName }}</h2>
+        </div>
+      </header>
+
+      <div class="conversation-body">
+        <p class="loading-text" *ngIf="loadingConversation()">Loading conversation...</p>
+        <ng-container *ngIf="!loadingConversation()">
+          <div class="bubble-row" *ngFor="let item of messages()" [class.mine]="item.isMine">
+            <div class="bubble">
+              <p>{{ item.body }}</p>
+              <small>{{ formatDate(item.createdAt) }}</small>
+            </div>
+          </div>
+          <p class="empty-state centered" *ngIf="messages().length === 0">No messages yet. Start the conversation below.</p>
+        </ng-container>
+      </div>
+
+      <form class="composer" (ngSubmit)="sendDirectMessage()">
+        <textarea
+          rows="3"
+          maxlength="4000"
+          placeholder="Write a message..."
+          [ngModel]="messageDraft()"
+          (ngModelChange)="messageDraft.set($event)"
+          name="messageDraft"
+        ></textarea>
+        <div class="composer-footer">
+          <span>{{ messageDraft().length }}/4000</span>
+          <button mat-raised-button color="primary" type="submit" [disabled]="sending() || !messageDraft().trim()">
+            {{ sending() ? 'Sending...' : 'Send message' }}
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <ng-template #noConversation>
+      <section class="conversation-panel empty-conversation">
+        <div>
+          <h2>Select a conversation</h2>
+          <p>Choose a {{ isTeacher() ? 'student' : 'teacher' }} from the list to read or send messages.</p>
+        </div>
+      </section>
+    </ng-template>
+  </section>
+
+  <section *ngIf="activeTab() === 'secondary' && !isTeacher()" class="notifications-section">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Teacher announcements</p>
+        <h2>Notifications</h2>
+        <p>Announcements sent by teachers to all students appear here.</p>
+      </div>
+      <button mat-stroked-button type="button" (click)="markAllNotificationsRead()" [disabled]="!unreadNotifications()">Mark all read</button>
+    </div>
+
+    <p class="loading-text" *ngIf="loadingSecondary()">Loading notifications...</p>
+    <div class="notification-list" *ngIf="!loadingSecondary()">
+      <mat-card class="notification-card" *ngFor="let notification of notifications()" [class.unread]="notification.unread">
+        <div class="notification-header">
+          <div>
+            <span class="unread-dot" *ngIf="notification.unread" aria-label="Unread"></span>
+            <h3>{{ notification.title }}</h3>
+          </div>
+          <span>{{ formatDate(notification.createdAt) }}</span>
+        </div>
+        <p>{{ notification.body }}</p>
+        <footer>
+          <span>From {{ notification.teacherName }}</span>
+          <button mat-button type="button" *ngIf="notification.unread" (click)="markNotificationRead(notification)">Mark as read</button>
+        </footer>
+      </mat-card>
+      <p class="empty-state" *ngIf="notifications().length === 0">No teacher notifications have been sent to you yet.</p>
+    </div>
+  </section>
+
+  <section *ngIf="activeTab() === 'secondary' && isTeacher()" class="broadcast-layout">
+    <mat-card class="broadcast-composer">
+      <p class="eyebrow">Teacher broadcast</p>
+      <h2>Notify all students</h2>
+      <p class="supporting-copy">This sends one in-app notification to every current student account. It does not create a direct-message thread.</p>
+
+      <label>
+        <span>Notification title</span>
+        <input type="text" maxlength="160" [ngModel]="broadcastTitle()" (ngModelChange)="broadcastTitle.set($event)" />
+      </label>
+      <label>
+        <span>Message</span>
+        <textarea rows="6" maxlength="4000" [ngModel]="broadcastBody()" (ngModelChange)="broadcastBody.set($event)"></textarea>
+      </label>
+      <div class="composer-footer">
+        <span>{{ broadcastBody().length }}/4000</span>
+        <button mat-raised-button color="primary" type="button" (click)="sendBroadcast()" [disabled]="sending() || !broadcastTitle().trim() || !broadcastBody().trim()">
+          {{ sending() ? 'Sending...' : 'Send to all students' }}
+        </button>
+      </div>
+    </mat-card>
+
+    <section class="broadcast-history">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">History</p>
+          <h2>Sent notifications</h2>
+        </div>
+      </div>
+      <p class="loading-text" *ngIf="loadingSecondary()">Loading sent notifications...</p>
+      <div *ngIf="!loadingSecondary()">
+        <mat-card class="broadcast-card" *ngFor="let item of broadcasts()">
+          <div class="notification-header">
+            <h3>{{ item.title }}</h3>
+            <span>{{ formatDate(item.createdAt) }}</span>
+          </div>
+          <p>{{ item.body }}</p>
+          <footer>{{ item.readCount }}/{{ item.recipientCount }} students have read this notification</footer>
+        </mat-card>
+        <p class="empty-state" *ngIf="broadcasts().length === 0">You have not sent a student notification yet.</p>
+      </div>
+    </section>
+  </section>
+</main>

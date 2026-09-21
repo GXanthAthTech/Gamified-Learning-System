@@ -10,6 +10,7 @@ import questRoutes from './routes/questRoutes';
 import powerupRoutes from './routes/powerupRoutes';
 import difficultyTrackRoutes from './routes/difficultyTrackRoutes';
 import competitionRoutes from './routes/competitionRoutes';
+import messageRoutes from './routes/messageRoutes';
 import { initDb } from './initDb';
 import { pool } from './db';
 
@@ -35,6 +36,7 @@ app.use('/api/quests', questRoutes);
 app.use('/api/powerups', powerupRoutes);
 app.use('/api/difficulty-tracks', difficultyTrackRoutes);
 app.use('/api/competitions', competitionRoutes);
+app.use('/api/messages', messageRoutes);
 
 app.get('/health', async (_req, res) => {
   try {

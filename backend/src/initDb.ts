@@ -615,6 +615,44 @@ export async function initDb(): Promise<void> {
       ON competition_attempts(user_id, competition_quiz_id);
   `);
 
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS direct_messages (
+      id SERIAL PRIMARY KEY,
+      sender_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      recipient_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      read_at TIMESTAMPTZ,
+      CHECK (sender_user_id <> recipient_user_id),
+      CHECK (char_length(body) BETWEEN 1 AND 4000)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_direct_messages_recipient_unread
+      ON direct_messages(recipient_user_id, read_at, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_direct_messages_pair
+      ON direct_messages(sender_user_id, recipient_user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS broadcast_notifications (
+      id SERIAL PRIMARY KEY,
+      teacher_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title VARCHAR(160) NOT NULL,
+      body TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CHECK (char_length(body) BETWEEN 1 AND 4000)
+    );
+
+    CREATE TABLE IF NOT EXISTS broadcast_notification_recipients (
+      notification_id INTEGER NOT NULL REFERENCES broadcast_notifications(id) ON DELETE CASCADE,
+      student_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      read_at TIMESTAMPTZ,
+      PRIMARY KEY (notification_id, student_user_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_broadcast_recipients_student
+      ON broadcast_notification_recipients(student_user_id, read_at, notification_id);
+  `);
+
   const hasPasswordHashColumn = await columnExists('password_hash');
 
   if (!hasPasswordHashColumn) {
