@@ -18,6 +18,82 @@ async function requireTeacher(req: AuthenticatedRequest, res: Response): Promise
   return true;
 }
 
+
+
+type AnalyticsRangeKey = 'day' | 'week' | 'month';
+
+type AnalyticsBucket = {
+  label: string;
+  start: string;
+  end: string;
+  xpEarned: number;
+  level: number;
+  quizAttempts: number;
+  lessonsCompleted: number;
+  lessonsEnrolled: number;
+  competitionEntries: number;
+  competitionQuizzes: number;
+  averageScore: number | null;
+  studyMinutes: number;
+  _scoreTotal: number;
+  _scoreCount: number;
+};
+
+function resolveAnalyticsRange(value: unknown): { key: AnalyticsRangeKey; bucketCount: number; durationMs: number } {
+  const key = String(value || 'week').toLowerCase() as AnalyticsRangeKey;
+  if (key === 'day') return { key, bucketCount: 8, durationMs: 24 * 60 * 60 * 1000 };
+  if (key === 'month') return { key, bucketCount: 30, durationMs: 30 * 24 * 60 * 60 * 1000 };
+  return { key: 'week', bucketCount: 7, durationMs: 7 * 24 * 60 * 60 * 1000 };
+}
+
+function formatBucketLabel(date: Date, range: AnalyticsRangeKey): string {
+  if (range === 'day') {
+    return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' });
+  }
+  return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' });
+}
+
+function buildAnalyticsBuckets(range: { key: AnalyticsRangeKey; bucketCount: number; durationMs: number }, now: Date): { start: Date; buckets: AnalyticsBucket[] } {
+  const start = new Date(now.getTime() - range.durationMs);
+  const width = range.durationMs / range.bucketCount;
+  const buckets = Array.from({ length: range.bucketCount }, (_, index) => {
+    const bucketStart = new Date(start.getTime() + index * width);
+    const bucketEnd = new Date(start.getTime() + (index + 1) * width);
+    return {
+      label: formatBucketLabel(bucketStart, range.key),
+      start: bucketStart.toISOString(),
+      end: bucketEnd.toISOString(),
+      xpEarned: 0,
+      level: 0,
+      quizAttempts: 0,
+      lessonsCompleted: 0,
+      lessonsEnrolled: 0,
+      competitionEntries: 0,
+      competitionQuizzes: 0,
+      averageScore: null,
+      studyMinutes: 0,
+      _scoreTotal: 0,
+      _scoreCount: 0
+    } satisfies AnalyticsBucket;
+  });
+  return { start, buckets };
+}
+
+function bucketForTimestamp(timestamp: unknown, start: Date, range: { bucketCount: number; durationMs: number }): number | null {
+  if (!timestamp) return null;
+  const value = new Date(timestamp as string).getTime();
+  if (!Number.isFinite(value)) return null;
+  const offset = value - start.getTime();
+  if (offset < 0 || offset > range.durationMs) return null;
+  return Math.min(range.bucketCount - 1, Math.floor(offset / (range.durationMs / range.bucketCount)));
+}
+
+function csvCell(value: unknown): string {
+  if (value === null || value === undefined) return '""';
+  const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
 function mapStudent(row: any) {
   const totalXp = Number(row.experience_points || 0);
   const currentStreak = !row.last_lesson_date || new Date(row.last_lesson_date) < new Date(new Date().setHours(0, 0, 0, 0) - 86400000)
@@ -285,6 +361,397 @@ router.delete('/students/:friendCode/lessons/:lessonId', async (req: Authenticat
   } catch (error) {
     console.error('Remove lesson error:', error);
     return res.status(500).json({ message: 'Lesson could not be removed.' });
+  }
+});
+
+
+router.get('/students/:friendCode/analytics', async (req: AuthenticatedRequest, res: Response) => {
+  if (!(await requireTeacher(req, res))) return;
+
+  try {
+    const range = resolveAnalyticsRange(req.query.range);
+    const now = new Date();
+    const { start, buckets } = buildAnalyticsBuckets(range, now);
+    const friendCode = String(req.params.friendCode || '').trim();
+
+    const studentResult = await pool.query(
+      `SELECT id, display_name, friend_code, experience_points, current_streak,
+              longest_streak, last_lesson_date, created_at
+       FROM users
+       WHERE friend_code = $1 AND account_type = 'student'`,
+      [friendCode]
+    );
+    if (!studentResult.rows.length) return res.status(404).json({ message: 'Student not found.' });
+
+    const student = studentResult.rows[0];
+    const studentId = Number(student.id);
+
+    const [
+      attemptsResult,
+      firstPassResult,
+      xpEventsResult,
+      assignmentEventsResult,
+      difficultyEventsResult,
+      competitionRegistrationsResult,
+      competitionAttemptsResult,
+      currentEnrollmentResult,
+      allTimeResult
+    ] = await Promise.all([
+      pool.query(
+        `SELECT la.id, la.lesson_id, la.attempt_number, la.percentage::float,
+                la.duration_seconds, la.completed_at,
+                (SELECT MAX(prev.percentage)::float
+                   FROM lesson_attempts prev
+                  WHERE prev.user_id = la.user_id
+                    AND prev.lesson_id = la.lesson_id
+                    AND prev.is_disregarded = FALSE
+                    AND (prev.completed_at < la.completed_at OR (prev.completed_at = la.completed_at AND prev.id < la.id))) AS previous_best
+         FROM lesson_attempts la
+         WHERE la.user_id = $1 AND la.is_disregarded = FALSE AND la.completed_at >= $2
+         ORDER BY la.completed_at ASC, la.id ASC`,
+        [studentId, start]
+      ),
+      pool.query(
+        `SELECT lesson_id, MIN(completed_at) AS completed_at
+         FROM lesson_attempts
+         WHERE user_id = $1 AND is_disregarded = FALSE AND percentage >= 40
+         GROUP BY lesson_id
+         HAVING MIN(completed_at) >= $2`,
+        [studentId, start]
+      ),
+      pool.query(
+        `SELECT event_at, xp FROM (
+           SELECT completed_at AS event_at, experience_awarded::float AS xp
+           FROM lesson_attempts
+           WHERE user_id = $1 AND is_disregarded = FALSE AND experience_awarded > 0 AND completed_at >= $2
+           UNION ALL
+           SELECT claimed_at AS event_at, xp_awarded::float AS xp
+           FROM user_quest_claims
+           WHERE user_id = $1 AND claimed_at >= $2
+         ) events
+         ORDER BY event_at`,
+        [studentId, start]
+      ),
+      pool.query(
+        `SELECT assigned_at AS event_at, 1::int AS lesson_count
+         FROM student_lesson_assignments
+         WHERE student_user_id = $1 AND assigned_at >= $2
+         ORDER BY assigned_at`,
+        [studentId, start]
+      ),
+      pool.query(
+        `SELECT ude.enrolled_at AS event_at, ude.track_code, dt.name,
+                COUNT(dlt.id)::int AS lesson_count
+         FROM user_difficulty_enrollments ude
+         JOIN difficulty_tracks dt ON dt.code = ude.track_code
+         LEFT JOIN difficulty_lesson_templates dlt ON dlt.track_code = ude.track_code AND dlt.active = TRUE
+         WHERE ude.user_id = $1 AND ude.enrolled_at >= $2
+         GROUP BY ude.enrolled_at, ude.track_code, dt.name
+         ORDER BY ude.enrolled_at`,
+        [studentId, start]
+      ),
+      pool.query(
+        `SELECT cr.competition_id, cr.joined_at, cr.started_at, cr.completed_at, c.title
+         FROM competition_registrations cr
+         JOIN competitions c ON c.id = cr.competition_id
+         WHERE cr.user_id = $1 AND cr.joined_at >= $2
+         ORDER BY cr.joined_at`,
+        [studentId, start]
+      ),
+      pool.query(
+        `SELECT ca.id, ca.completed_at, ca.percentage::float, ca.duration_seconds,
+                c.id AS competition_id, c.title AS competition_title, cq.title AS quiz_title
+         FROM competition_attempts ca
+         JOIN competition_quizzes cq ON cq.id = ca.competition_quiz_id
+         JOIN competitions c ON c.id = cq.competition_id
+         WHERE ca.user_id = $1 AND ca.completed_at >= $2
+         ORDER BY ca.completed_at`,
+        [studentId, start]
+      ),
+      pool.query(
+        `SELECT COUNT(DISTINCT lesson_id)::int AS enrolled_lessons
+         FROM (
+           SELECT sla.lesson_id
+           FROM student_lesson_assignments sla
+           JOIN lessons l ON l.id = sla.lesson_id
+           WHERE sla.student_user_id = $1 AND l.status = 'active'
+           UNION
+           SELECT l.id AS lesson_id
+           FROM lessons l
+           WHERE l.owner_user_id = $1 AND l.status = 'active' AND l.difficulty_track_code IS NOT NULL
+         ) enrolled`,
+        [studentId]
+      ),
+      pool.query(
+        `SELECT
+           COUNT(*) FILTER (WHERE la.is_disregarded = FALSE)::int AS total_attempts,
+           COUNT(DISTINCT la.lesson_id) FILTER (WHERE la.is_disregarded = FALSE)::int AS lessons_attempted,
+           COUNT(DISTINCT la.lesson_id) FILTER (WHERE la.is_disregarded = FALSE AND la.percentage >= 40)::int AS lessons_completed,
+           (SELECT COUNT(*)::int FROM competition_registrations cr WHERE cr.user_id = $1) AS competitions_participated,
+           (SELECT COUNT(*)::int FROM competition_registrations cr WHERE cr.user_id = $1 AND cr.completed_at IS NOT NULL) AS competitions_completed
+         FROM lesson_attempts la
+         WHERE la.user_id = $1`,
+        [studentId]
+      )
+    ]);
+
+    const attempts = attemptsResult.rows;
+    const competitionAttempts = competitionAttemptsResult.rows;
+    const activeDays = new Set<string>();
+    let scoreTotal = 0;
+    let scoreCount = 0;
+    let passes = 0;
+    let firstAttempts = 0;
+    let firstAttemptPasses = 0;
+    let perfectScores = 0;
+    let improvements = 0;
+    let recordedSeconds = 0;
+
+    for (const attempt of attempts) {
+      const percentage = Number(attempt.percentage || 0);
+      scoreTotal += percentage;
+      scoreCount += 1;
+      if (percentage >= 40) passes += 1;
+      if (Number(attempt.attempt_number) === 1) {
+        firstAttempts += 1;
+        if (percentage >= 40) firstAttemptPasses += 1;
+      }
+      if (percentage >= 100) perfectScores += 1;
+      if (attempt.previous_best !== null && percentage > Number(attempt.previous_best)) improvements += 1;
+      recordedSeconds += Number(attempt.duration_seconds || 0);
+      if (attempt.completed_at) activeDays.add(new Date(attempt.completed_at).toISOString().slice(0, 10));
+
+      const index = bucketForTimestamp(attempt.completed_at, start, range);
+      if (index !== null) {
+        buckets[index].quizAttempts += 1;
+        buckets[index]._scoreTotal += percentage;
+        buckets[index]._scoreCount += 1;
+        buckets[index].studyMinutes += Number(attempt.duration_seconds || 0) / 60;
+      }
+    }
+
+    for (const event of firstPassResult.rows) {
+      const index = bucketForTimestamp(event.completed_at, start, range);
+      if (index !== null) buckets[index].lessonsCompleted += 1;
+    }
+
+    for (const event of assignmentEventsResult.rows) {
+      const index = bucketForTimestamp(event.event_at, start, range);
+      if (index !== null) buckets[index].lessonsEnrolled += Number(event.lesson_count || 1);
+    }
+    for (const event of difficultyEventsResult.rows) {
+      const index = bucketForTimestamp(event.event_at, start, range);
+      if (index !== null) buckets[index].lessonsEnrolled += Number(event.lesson_count || 0);
+    }
+    for (const event of competitionRegistrationsResult.rows) {
+      const index = bucketForTimestamp(event.joined_at, start, range);
+      if (index !== null) buckets[index].competitionEntries += 1;
+    }
+    for (const event of competitionAttempts) {
+      recordedSeconds += Number(event.duration_seconds || 0);
+      if (event.completed_at) activeDays.add(new Date(event.completed_at).toISOString().slice(0, 10));
+      const index = bucketForTimestamp(event.completed_at, start, range);
+      if (index !== null) {
+        buckets[index].competitionQuizzes += 1;
+        buckets[index].studyMinutes += Number(event.duration_seconds || 0) / 60;
+      }
+    }
+    for (const event of xpEventsResult.rows) {
+      const index = bucketForTimestamp(event.event_at, start, range);
+      if (index !== null) buckets[index].xpEarned += Number(event.xp || 0);
+    }
+
+    const totalXp = Number(student.experience_points || 0);
+    const periodXp = buckets.reduce((sum, bucket) => sum + bucket.xpEarned, 0);
+    let runningXp = Math.max(0, totalXp - periodXp);
+    for (const bucket of buckets) {
+      runningXp += bucket.xpEarned;
+      bucket.level = levelFromExperience(runningXp);
+      bucket.averageScore = bucket._scoreCount ? Math.round((bucket._scoreTotal / bucket._scoreCount) * 10) / 10 : null;
+      bucket.studyMinutes = Math.round(bucket.studyMinutes * 10) / 10;
+      bucket.xpEarned = Math.round(bucket.xpEarned * 100) / 100;
+    }
+
+    const currentStreak = !student.last_lesson_date || new Date(student.last_lesson_date) < new Date(new Date().setHours(0, 0, 0, 0) - 86400000)
+      ? 0
+      : Number(student.current_streak || 0);
+    const allTime = allTimeResult.rows[0] || {};
+
+    return res.json({
+      analytics: {
+        range: range.key,
+        rangeStart: start.toISOString(),
+        rangeEnd: now.toISOString(),
+        student: {
+          displayName: student.display_name,
+          friendCode: String(student.friend_code),
+          level: levelFromExperience(totalXp),
+          totalXp,
+          currentStreak,
+          longestStreak: Number(student.longest_streak || 0)
+        },
+        summary: {
+          xpEarned: Math.round(periodXp * 100) / 100,
+          quizAttempts: attempts.length,
+          averageScore: scoreCount ? Math.round((scoreTotal / scoreCount) * 10) / 10 : 0,
+          passRate: scoreCount ? Math.round((passes / scoreCount) * 1000) / 10 : 0,
+          firstAttemptPassRate: firstAttempts ? Math.round((firstAttemptPasses / firstAttempts) * 1000) / 10 : 0,
+          perfectScores,
+          improvements,
+          activeDays: activeDays.size,
+          studyMinutes: Math.round((recordedSeconds / 60) * 10) / 10,
+          lessonsEnrolled: Number(currentEnrollmentResult.rows[0]?.enrolled_lessons || 0),
+          lessonsCompleted: Number(allTime.lessons_completed || 0),
+          lessonsCompletedInRange: firstPassResult.rows.length,
+          lessonsAttempted: Number(allTime.lessons_attempted || 0),
+          totalAttempts: Number(allTime.total_attempts || 0),
+          competitionsParticipated: Number(allTime.competitions_participated || 0),
+          competitionsCompleted: Number(allTime.competitions_completed || 0),
+          competitionsJoinedInRange: competitionRegistrationsResult.rows.length,
+          competitionQuizzesInRange: competitionAttempts.length
+        },
+        buckets: buckets.map(({ _scoreTotal, _scoreCount, ...bucket }) => bucket)
+      }
+    });
+  } catch (error) {
+    console.error('Student analytics error:', error);
+    return res.status(500).json({ message: 'Student analytics could not be loaded.' });
+  }
+});
+
+router.get('/students/:friendCode/export.csv', async (req: AuthenticatedRequest, res: Response) => {
+  if (!(await requireTeacher(req, res))) return;
+
+  try {
+    const friendCode = String(req.params.friendCode || '').trim();
+    const studentResult = await pool.query(
+      `SELECT id, display_name, friend_code, account_type, experience_points,
+              current_streak, longest_streak, last_lesson_date, created_at
+       FROM users
+       WHERE friend_code = $1 AND account_type = 'student'`,
+      [friendCode]
+    );
+    if (!studentResult.rows.length) return res.status(404).json({ message: 'Student not found.' });
+
+    const student = studentResult.rows[0];
+    const studentId = Number(student.id);
+    const [attempts, assignments, difficulty, registrations, competitionAttempts, questClaims, achievements, powerups] = await Promise.all([
+      pool.query(
+        `SELECT la.*, l.title AS lesson_title
+         FROM lesson_attempts la
+         JOIN lessons l ON l.id = la.lesson_id
+         WHERE la.user_id = $1
+         ORDER BY la.completed_at, la.id`,
+        [studentId]
+      ),
+      pool.query(
+        `SELECT sla.lesson_id, sla.assigned_at, l.title, u.display_name AS assigned_by
+         FROM student_lesson_assignments sla
+         JOIN lessons l ON l.id = sla.lesson_id
+         LEFT JOIN users u ON u.id = sla.assigned_by_user_id
+         WHERE sla.student_user_id = $1
+         ORDER BY sla.assigned_at`,
+        [studentId]
+      ),
+      pool.query(
+        `SELECT ude.track_code, dt.name, ude.enrolled_at,
+                COUNT(dlt.id)::int AS lesson_count
+         FROM user_difficulty_enrollments ude
+         JOIN difficulty_tracks dt ON dt.code = ude.track_code
+         LEFT JOIN difficulty_lesson_templates dlt ON dlt.track_code = ude.track_code AND dlt.active = TRUE
+         WHERE ude.user_id = $1
+         GROUP BY ude.track_code, dt.name, ude.enrolled_at
+         ORDER BY ude.enrolled_at`,
+        [studentId]
+      ),
+      pool.query(
+        `SELECT cr.*, c.title
+         FROM competition_registrations cr
+         JOIN competitions c ON c.id = cr.competition_id
+         WHERE cr.user_id = $1
+         ORDER BY cr.joined_at`,
+        [studentId]
+      ),
+      pool.query(
+        `SELECT ca.*, c.title AS competition_title, cq.title AS quiz_title
+         FROM competition_attempts ca
+         JOIN competition_quizzes cq ON cq.id = ca.competition_quiz_id
+         JOIN competitions c ON c.id = cq.competition_id
+         WHERE ca.user_id = $1
+         ORDER BY ca.completed_at`,
+        [studentId]
+      ),
+      pool.query(
+        `SELECT uqc.*, qt.title, qt.cadence, qt.code
+         FROM user_quest_claims uqc
+         JOIN quest_templates qt ON qt.id = uqc.quest_template_id
+         WHERE uqc.user_id = $1
+         ORDER BY uqc.claimed_at`,
+        [studentId]
+      ),
+      pool.query(
+        `SELECT a.code, a.name, a.description, ua.awarded_at
+         FROM user_achievements ua
+         JOIN achievements a ON a.id = ua.achievement_id
+         WHERE ua.user_id = $1
+         ORDER BY ua.awarded_at`,
+        [studentId]
+      ),
+      pool.query(
+        `SELECT i.retry_count, i.shield_count, i.xp_125_count, i.xp_150_count, i.xp_200_count,
+                s.shield_active, s.active_multiplier, s.multiplier_lessons_remaining, i.updated_at
+         FROM user_powerup_inventory i
+         JOIN user_powerup_state s ON s.user_id = i.user_id
+         WHERE i.user_id = $1`,
+        [studentId]
+      )
+    ]);
+
+    const rows: unknown[][] = [];
+    const totalXp = Number(student.experience_points || 0);
+    rows.push([
+      'profile', student.id, student.created_at, student.display_name, 'student', '', '', '', '', '', '', '',
+      levelFromExperience(totalXp), totalXp, student.current_streak, student.longest_streak,
+      { friendCode: String(student.friend_code), lastLessonDate: student.last_lesson_date }
+    ]);
+
+    for (const row of assignments.rows) rows.push(['lesson_assignment', row.lesson_id, row.assigned_at, row.title, 'assigned', '', '', '', '', '', '', '', '', '', '', '', { assignedBy: row.assigned_by }]);
+    for (const row of difficulty.rows) rows.push(['difficulty_enrollment', row.track_code, row.enrolled_at, row.name, 'enrolled', '', '', '', '', '', '', '', '', '', '', '', { lessonCount: Number(row.lesson_count || 0) }]);
+    for (const row of attempts.rows) {
+      rows.push([
+        'lesson_attempt', row.id, row.completed_at, row.lesson_title, row.is_disregarded ? 'disregarded' : 'counted',
+        row.score, row.total_points, row.percentage, row.grade, row.duration_seconds, row.experience_awarded,
+        row.attempt_number, '', '', '', '',
+        { lessonId: row.lesson_id, disregardedReason: row.disregarded_reason, xpMultiplier: row.xp_multiplier, answers: row.answers }
+      ]);
+    }
+    for (const row of registrations.rows) {
+      rows.push(['competition_registration', row.competition_id, row.joined_at, row.title, row.completed_at ? 'completed' : row.started_at ? 'started' : 'registered', '', '', '', '', '', '', '', '', '', '', '', { startedAt: row.started_at, completedAt: row.completed_at }]);
+    }
+    for (const row of competitionAttempts.rows) {
+      rows.push(['competition_attempt', row.id, row.completed_at, `${row.competition_title} — ${row.quiz_title}`, 'counted', row.score, row.total_points, row.percentage, row.grade, row.duration_seconds, 0, 1, '', '', '', '', { competitionQuizId: row.competition_quiz_id, answers: row.answers }]);
+    }
+    for (const row of questClaims.rows) rows.push(['quest_claim', row.id, row.claimed_at, row.title, row.cadence, '', '', '', '', '', row.xp_awarded, '', '', '', '', '', { code: row.code, periodKey: row.period_key }]);
+    for (const row of achievements.rows) rows.push(['achievement', row.code, row.awarded_at, row.name, 'awarded', '', '', '', '', '', '', '', '', '', '', '', { description: row.description }]);
+    if (powerups.rows[0]) {
+      const row = powerups.rows[0];
+      rows.push(['powerup_inventory', student.id, row.updated_at, 'Current power-up inventory', 'snapshot', '', '', '', '', '', '', '', '', '', '', '', {
+        retries: row.retry_count, shields: row.shield_count, xp125: row.xp_125_count, xp150: row.xp_150_count, xp200: row.xp_200_count,
+        shieldActive: row.shield_active, activeMultiplier: row.active_multiplier, multiplierLessonsRemaining: row.multiplier_lessons_remaining
+      }]);
+    }
+
+    const header = [
+      'record_type', 'record_id', 'timestamp', 'title', 'status', 'score', 'total_points', 'percentage', 'grade',
+      'duration_seconds', 'xp_awarded', 'attempt_number', 'level', 'total_xp', 'current_streak', 'longest_streak', 'details'
+    ];
+    const csv = [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="student-${friendCode}-learning-data.csv"`);
+    return res.send(`\uFEFF${csv}`);
+  } catch (error) {
+    console.error('Student CSV export error:', error);
+    return res.status(500).json({ message: 'Student data could not be exported.' });
   }
 });
 

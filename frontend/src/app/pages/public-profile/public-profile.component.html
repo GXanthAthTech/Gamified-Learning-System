@@ -3,20 +3,165 @@
   <p class="status" *ngIf="isLoading">Loading profile...</p>
   <p class="status error" *ngIf="message">{{ message }}</p>
 
-  <article class="profile-card" *ngIf="profile as userProfile">
-    <div class="avatar-frame" [ngClass]="'border-' + userProfile.avatarBorder"><img [src]="profileService.avatarUrl(userProfile.avatarKey)" [alt]="userProfile.displayName + ' avatar'"></div>
-    <div class="identity">
-      <p class="eyebrow">Public learner profile</p><h1>{{ userProfile.displayName }}</h1><p class="friend-code">Friend code <strong>{{ userProfile.friendCode }}</strong></p>
-      <div class="friend-action" *ngIf="friendshipStatus !== 'self'">
-        <button *ngIf="friendshipStatus === 'none'" mat-raised-button color="primary" type="button" (click)="sendFriendRequest()" [disabled]="isUpdatingFriend">{{ isUpdatingFriend ? 'Sending...' : 'Add friend' }}</button>
-        <span class="relationship-tag" *ngIf="friendshipStatus === 'outgoing'">Friend request sent</span>
-        <span class="relationship-tag incoming" *ngIf="friendshipStatus === 'incoming'">Friend request received — open Friends to respond</span>
-        <span class="relationship-tag friends" *ngIf="friendshipStatus === 'friends'">✓ Friends</span>
+  <ng-container *ngIf="profile as userProfile">
+    <div class="teacher-tools" *ngIf="canViewAnalytics">
+      <div class="profile-tabs" role="tablist" aria-label="Student profile sections">
+        <button type="button" role="tab" [class.active]="teacherTab === 'profile'" [attr.aria-selected]="teacherTab === 'profile'" (click)="setTeacherTab('profile')">Profile</button>
+        <button type="button" role="tab" [class.active]="teacherTab === 'analytics'" [attr.aria-selected]="teacherTab === 'analytics'" (click)="setTeacherTab('analytics')">Learning analytics</button>
       </div>
-      <p class="friend-message" *ngIf="friendMessage">{{ friendMessage }}</p>
+      <button class="export-button" type="button" (click)="exportStudentCsv()" [disabled]="exporting">
+        {{ exporting ? 'Preparing CSV...' : 'Export student data (.csv)' }}
+      </button>
     </div>
 
-    <section class="stats"><div><strong>{{ userProfile.level }}</strong><span>Level</span></div><div><strong>{{ userProfile.totalXp }}</strong><span>XP</span></div><div><strong>{{ userProfile.currentStreak }}</strong><span>Day streak</span></div><div><strong>{{ userProfile.longestStreak }}</strong><span>Best streak</span></div></section>
-    <section class="badges"><h2>Badges</h2><p *ngIf="userProfile.badges.length === 0">No badges earned yet.</p><div class="badge-grid" *ngIf="userProfile.badges.length > 0"><article *ngFor="let badge of userProfile.badges"><div class="badge-icon">★</div><div><strong>{{ badge.name }}</strong><p>{{ badge.description }}</p></div></article></div></section>
-  </article>
+    <article class="profile-card" *ngIf="teacherTab === 'profile' || !canViewAnalytics">
+      <div class="avatar-frame" [ngClass]="'border-' + userProfile.avatarBorder">
+        <img [src]="profileService.avatarUrl(userProfile.avatarKey)" [alt]="userProfile.displayName + ' avatar'">
+      </div>
+      <div class="identity">
+        <p class="eyebrow">Public learner profile</p>
+        <h1>{{ userProfile.displayName }}</h1>
+        <p class="friend-code">Friend code <strong>{{ userProfile.friendCode }}</strong></p>
+        <div class="friend-action" *ngIf="friendshipStatus !== 'self'">
+          <button *ngIf="friendshipStatus === 'none'" mat-raised-button color="primary" type="button" (click)="sendFriendRequest()" [disabled]="isUpdatingFriend">
+            {{ isUpdatingFriend ? 'Sending...' : 'Add friend' }}
+          </button>
+          <span class="relationship-tag" *ngIf="friendshipStatus === 'outgoing'">Friend request sent</span>
+          <span class="relationship-tag incoming" *ngIf="friendshipStatus === 'incoming'">Friend request received — open Friends to respond</span>
+          <span class="relationship-tag friends" *ngIf="friendshipStatus === 'friends'">✓ Friends</span>
+        </div>
+        <p class="friend-message" *ngIf="friendMessage">{{ friendMessage }}</p>
+      </div>
+
+      <section class="stats">
+        <div><strong>{{ userProfile.level }}</strong><span>Level</span></div>
+        <div><strong>{{ userProfile.totalXp }}</strong><span>XP</span></div>
+        <div><strong>{{ userProfile.currentStreak }}</strong><span>Day streak</span></div>
+        <div><strong>{{ userProfile.longestStreak }}</strong><span>Best streak</span></div>
+      </section>
+
+      <section class="badges">
+        <h2>Badges</h2>
+        <p *ngIf="userProfile.badges.length === 0">No badges earned yet.</p>
+        <div class="badge-grid" *ngIf="userProfile.badges.length > 0">
+          <article *ngFor="let badge of userProfile.badges">
+            <div class="badge-icon">★</div>
+            <div><strong>{{ badge.name }}</strong><p>{{ badge.description }}</p></div>
+          </article>
+        </div>
+      </section>
+    </article>
+
+    <section class="analytics-page" *ngIf="canViewAnalytics && teacherTab === 'analytics'">
+      <header class="analytics-header">
+        <div>
+          <p class="eyebrow">Teacher view</p>
+          <h1>{{ userProfile.displayName }} — learning analytics</h1>
+          <p>Review participation, performance and improvement over a selected period.</p>
+        </div>
+        <div class="range-picker" aria-label="Analytics date range">
+          <button type="button" [class.active]="analyticsRange === 'day'" (click)="setAnalyticsRange('day')">1 day</button>
+          <button type="button" [class.active]="analyticsRange === 'week'" (click)="setAnalyticsRange('week')">1 week</button>
+          <button type="button" [class.active]="analyticsRange === 'month'" (click)="setAnalyticsRange('month')">1 month</button>
+        </div>
+      </header>
+
+      <p class="analytics-loading" *ngIf="analyticsLoading">Loading learning analytics...</p>
+      <p class="status error" *ngIf="analyticsMessage">{{ analyticsMessage }}</p>
+
+      <ng-container *ngIf="analytics as analyticsData">
+        <section class="headline-stats">
+          <article><span>Current level</span><strong>{{ analyticsData.student.level }}</strong><small>{{ analyticsData.student.totalXp | number:'1.0-2' }} total XP</small></article>
+          <article><span>XP earned</span><strong>+{{ analyticsData.summary.xpEarned | number:'1.0-2' }}</strong><small>Selected period</small></article>
+          <article><span>Quiz attempts</span><strong>{{ analyticsData.summary.quizAttempts }}</strong><small>{{ analyticsData.summary.averageScore | number:'1.0-1' }}% average</small></article>
+          <article><span>Lessons completed</span><strong>{{ analyticsData.summary.lessonsCompleted }}</strong><small>+{{ analyticsData.summary.lessonsCompletedInRange }} in period</small></article>
+          <article><span>Competitions</span><strong>{{ analyticsData.summary.competitionsParticipated }}</strong><small>{{ analyticsData.summary.competitionsCompleted }} completed</small></article>
+          <article><span>Lessons enrolled</span><strong>{{ analyticsData.summary.lessonsEnrolled }}</strong><small>{{ analyticsData.summary.lessonsAttempted }} attempted</small></article>
+        </section>
+
+        <section class="learning-quality">
+          <article><strong>{{ analyticsData.summary.passRate | number:'1.0-1' }}%</strong><span>Pass rate</span><small>Share of lesson attempts scoring at least 40%</small></article>
+          <article><strong>{{ analyticsData.summary.firstAttemptPassRate | number:'1.0-1' }}%</strong><span>First-attempt pass rate</span><small>Useful for judging independent mastery</small></article>
+          <article><strong>{{ analyticsData.summary.improvements }}</strong><span>Improved attempts</span><small>Attempts that beat that lesson's previous best</small></article>
+          <article><strong>{{ analyticsData.summary.perfectScores }}</strong><span>Perfect scores</span><small>100% lesson attempts in the period</small></article>
+          <article><strong>{{ analyticsData.summary.activeDays }}</strong><span>Active study days</span><small>Days with recorded lesson or competition work</small></article>
+          <article><strong>{{ formatMinutes(analyticsData.summary.studyMinutes) }}</strong><span>Recorded learning time</span><small>Based on attempts with captured completion times</small></article>
+        </section>
+
+        <div class="chart-grid">
+          <article class="chart-card">
+            <div class="chart-heading">
+              <div><h2>XP and level progression</h2><p>XP earned in each period bucket; level shows the estimated level reached by the end of that bucket.</p></div>
+            </div>
+            <div class="chart-scroll">
+              <div class="bar-chart">
+                <div class="chart-column" *ngFor="let bucket of analyticsData.buckets; let i = index">
+                  <div class="value-label">{{ bucket.xpEarned > 0 ? ('+' + (bucket.xpEarned | number:'1.0-1')) : '' }}</div>
+                  <div class="bar-area"><div class="bar xp" [style.height.%]="barHeight(bucket.xpEarned, metricMax('xpEarned'))"></div></div>
+                  <div class="level-marker">Lv {{ bucket.level }}</div>
+                  <div class="bucket-label">{{ showBucketLabel(i, analyticsData.buckets.length) ? bucket.label : '' }}</div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-heading">
+              <div><h2>Learning activity</h2><p>Lesson quiz attempts, first-time lesson completions and new lesson enrollments.</p></div>
+              <div class="legend"><span><i class="quiz-key"></i>Quiz attempts</span><span><i class="complete-key"></i>Completed</span><span><i class="enrolled-key"></i>Enrolled</span></div>
+            </div>
+            <div class="chart-scroll">
+              <div class="bar-chart grouped">
+                <div class="chart-column" *ngFor="let bucket of analyticsData.buckets; let i = index">
+                  <div class="bar-area group-bars">
+                    <div class="bar quiz" [style.height.%]="barHeight(bucket.quizAttempts, metricMax('quizAttempts'))" [title]="bucket.quizAttempts + ' quiz attempts'"></div>
+                    <div class="bar complete" [style.height.%]="barHeight(bucket.lessonsCompleted, metricMax('lessonsCompleted'))" [title]="bucket.lessonsCompleted + ' lessons completed'"></div>
+                    <div class="bar enrolled" [style.height.%]="barHeight(bucket.lessonsEnrolled, metricMax('lessonsEnrolled'))" [title]="bucket.lessonsEnrolled + ' lessons enrolled'"></div>
+                  </div>
+                  <div class="bucket-label">{{ showBucketLabel(i, analyticsData.buckets.length) ? bucket.label : '' }}</div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-heading">
+              <div><h2>Performance trend</h2><p>Average lesson score for each period bucket. Empty buckets mean no lesson attempt was recorded.</p></div>
+            </div>
+            <div class="chart-scroll">
+              <div class="bar-chart score-chart">
+                <div class="chart-column" *ngFor="let bucket of analyticsData.buckets; let i = index">
+                  <div class="value-label">{{ bucket.averageScore !== null ? ((bucket.averageScore | number:'1.0-0') + '%') : '' }}</div>
+                  <div class="bar-area"><div class="bar score" [style.height.%]="scoreHeight(bucket.averageScore)"></div></div>
+                  <div class="bucket-label">{{ showBucketLabel(i, analyticsData.buckets.length) ? bucket.label : '' }}</div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-heading">
+              <div><h2>Competition participation</h2><p>Competition sign-ups and competition quizzes submitted during the selected period.</p></div>
+              <div class="legend"><span><i class="entry-key"></i>Joined</span><span><i class="competition-key"></i>Quiz submissions</span></div>
+            </div>
+            <div class="chart-scroll">
+              <div class="bar-chart grouped">
+                <div class="chart-column" *ngFor="let bucket of analyticsData.buckets; let i = index">
+                  <div class="bar-area group-bars two">
+                    <div class="bar entry" [style.height.%]="barHeight(bucket.competitionEntries, metricMax('competitionEntries'))" [title]="bucket.competitionEntries + ' competitions joined'"></div>
+                    <div class="bar competition" [style.height.%]="barHeight(bucket.competitionQuizzes, metricMax('competitionQuizzes'))" [title]="bucket.competitionQuizzes + ' competition quizzes'"></div>
+                  </div>
+                  <div class="bucket-label">{{ showBucketLabel(i, analyticsData.buckets.length) ? bucket.label : '' }}</div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <footer class="analytics-note">
+          <strong>Interpretation note:</strong> activity counts show participation, while score, first-attempt pass rate and improvement are intended to give a clearer view of learning quality. Disregarded Retry/Shield attempts are excluded from analytics.
+        </footer>
+      </ng-container>
+    </section>
+  </ng-container>
 </main>

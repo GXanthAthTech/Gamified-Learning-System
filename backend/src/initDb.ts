@@ -90,6 +90,17 @@ export async function initDb(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_lesson_attempts_user ON lesson_attempts(user_id);
     CREATE INDEX IF NOT EXISTS idx_lesson_attempts_lesson_user ON lesson_attempts(lesson_id, user_id);
 
+    CREATE TABLE IF NOT EXISTS student_lesson_assignments (
+      student_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+      assigned_by_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      assigned_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (student_user_id, lesson_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_student_lesson_assignments_student
+      ON student_lesson_assignments(student_user_id, assigned_at);
+
     CREATE TABLE IF NOT EXISTS achievements (
       id SERIAL PRIMARY KEY,
       code VARCHAR(80) NOT NULL UNIQUE,
@@ -394,6 +405,16 @@ export async function initDb(): Promise<void> {
     ALTER TABLE lessons DROP CONSTRAINT IF EXISTS lessons_time_limit_minutes_check;
     ALTER TABLE lessons
       ADD CONSTRAINT lessons_time_limit_minutes_check CHECK (time_limit_minutes IS NULL OR time_limit_minutes > 0);
+  `);
+
+  await pool.query(`
+    ALTER TABLE student_lesson_assignments
+      ADD COLUMN IF NOT EXISTS assigned_at TIMESTAMP;
+    ALTER TABLE student_lesson_assignments
+      ALTER COLUMN assigned_at SET DEFAULT CURRENT_TIMESTAMP;
+
+    CREATE INDEX IF NOT EXISTS idx_student_lesson_assignments_student
+      ON student_lesson_assignments(student_user_id, assigned_at);
   `);
 
   await pool.query(`

@@ -3,13 +3,25 @@ import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FriendshipStatus, PublicProfile } from '../../models/profile.model';
+import { StudentAnalyticsData, StudentAnalyticsRange } from '../../models/teacher.model';
+import { AuthService } from '../../services/auth.service';
 import { ProfileService } from '../../services/profile.service';
+import { TeacherService } from '../../services/teacher.service';
 
-@Component({ selector: 'app-public-profile', standalone: true, imports: [CommonModule, RouterLink, MatButtonModule], templateUrl: './public-profile.component.html', styleUrl: './public-profile.component.css' })
+@Component({
+  selector: 'app-public-profile',
+  standalone: true,
+  imports: [CommonModule, RouterLink, MatButtonModule],
+  templateUrl: './public-profile.component.html',
+  styleUrl: './public-profile.component.css'
+})
 export class PublicProfileComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   readonly profileService = inject(ProfileService);
+  readonly authService = inject(AuthService);
+  private readonly teacherService = inject(TeacherService);
   private readonly cdr = inject(ChangeDetectorRef);
+
   profile: PublicProfile | null = null;
   friendshipStatus: FriendshipStatus = 'none';
   isLoading = true;
@@ -17,14 +29,26 @@ export class PublicProfileComponent implements OnInit {
   message = '';
   friendMessage = '';
 
+  teacherTab: 'profile' | 'analytics' = 'profile';
+  analyticsRange: StudentAnalyticsRange = 'week';
+  analytics: StudentAnalyticsData | null = null;
+  analyticsLoading = false;
+  analyticsMessage = '';
+  exporting = false;
+
   ngOnInit(): void {
     console.info('[PublicProfile] component initialised', { url: window.location.href });
     this.load();
   }
 
+  get canViewAnalytics(): boolean {
+    return Boolean(this.authService.isTeacher() && this.profile?.accountType === 'student');
+  }
+
   sendFriendRequest(): void {
     if (!this.profile || this.isUpdatingFriend) return;
-    this.isUpdatingFriend = true; this.friendMessage = '';
+    this.isUpdatingFriend = true;
+    this.friendMessage = '';
     this.profileService.sendFriendRequest(this.profile.friendCode).subscribe({
       next: ({ message }) => {
         this.friendMessage = message;
@@ -41,6 +65,93 @@ export class PublicProfileComponent implements OnInit {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  setTeacherTab(tab: 'profile' | 'analytics'): void {
+    this.teacherTab = tab;
+    if (tab === 'analytics' && this.canViewAnalytics && !this.analytics) {
+      this.loadAnalytics();
+    }
+  }
+
+  setAnalyticsRange(range: StudentAnalyticsRange): void {
+    if (this.analyticsRange === range && this.analytics) return;
+    this.analyticsRange = range;
+    this.loadAnalytics();
+  }
+
+  loadAnalytics(): void {
+    if (!this.profile || !this.canViewAnalytics || this.analyticsLoading) return;
+    this.analyticsLoading = true;
+    this.analyticsMessage = '';
+
+    this.teacherService.getStudentAnalytics(this.profile.friendCode, this.analyticsRange).subscribe({
+      next: ({ analytics }) => {
+        this.analytics = analytics;
+        this.analyticsLoading = false;
+        this.cdr.markForCheck();
+      },
+      error: (error) => {
+        console.error('[StudentAnalytics] load failed', error);
+        this.analyticsMessage = error?.error?.message || 'Student analytics could not be loaded.';
+        this.analyticsLoading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  exportStudentCsv(): void {
+    if (!this.profile || !this.canViewAnalytics || this.exporting) return;
+    this.exporting = true;
+    this.analyticsMessage = '';
+
+    this.teacherService.exportStudentData(this.profile.friendCode).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `student-${this.profile!.friendCode}-learning-data.csv`;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        URL.revokeObjectURL(url);
+        this.exporting = false;
+        this.cdr.markForCheck();
+      },
+      error: (error) => {
+        console.error('[StudentAnalytics] CSV export failed', error);
+        this.analyticsMessage = 'Student data could not be exported.';
+        this.exporting = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  metricMax(metric: 'xpEarned' | 'quizAttempts' | 'lessonsCompleted' | 'lessonsEnrolled' | 'competitionEntries' | 'competitionQuizzes' | 'studyMinutes'): number {
+    const values = this.analytics?.buckets.map((bucket) => Number(bucket[metric] || 0)) || [];
+    return Math.max(1, ...values);
+  }
+
+  barHeight(value: number | null, max: number): number {
+    if (value === null || value <= 0) return 0;
+    return Math.max(4, Math.min(100, (value / Math.max(max, 1)) * 100));
+  }
+
+  scoreHeight(value: number | null): number {
+    if (value === null || value <= 0) return 0;
+    return Math.max(4, Math.min(100, value));
+  }
+
+  showBucketLabel(index: number, total: number): boolean {
+    if (total <= 10) return true;
+    return index === 0 || index === total - 1 || index % 5 === 0;
+  }
+
+  formatMinutes(minutes: number): string {
+    if (minutes < 60) return `${Math.round(minutes)}m`;
+    const hours = Math.floor(minutes / 60);
+    const remainder = Math.round(minutes % 60);
+    return remainder ? `${hours}h ${remainder}m` : `${hours}h`;
   }
 
   private load(): void {

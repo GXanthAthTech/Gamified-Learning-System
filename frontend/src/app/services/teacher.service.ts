@@ -2,7 +2,7 @@ import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { AssignableLesson, StudentRecord, StudentTrackingData } from '../models/teacher.model';
+import { AssignableLesson, StudentAnalyticsData, StudentAnalyticsRange, StudentRecord, StudentTrackingData } from '../models/teacher.model';
 
 @Injectable({ providedIn: 'root' })
 export class TeacherService {
@@ -26,6 +26,20 @@ export class TeacherService {
 
   getStudentTracking(friendCode: string): Observable<{ tracking: StudentTrackingData }> {
     return this.http.get<{ tracking: StudentTrackingData }>(`${this.baseUrl}/students/${friendCode}/tracking`, { headers: this.headers() });
+  }
+
+  getStudentAnalytics(friendCode: string, range: StudentAnalyticsRange): Observable<{ analytics: StudentAnalyticsData }> {
+    return this.http.get<{ analytics: StudentAnalyticsData }>(`${this.baseUrl}/students/${friendCode}/analytics`, {
+      headers: this.headers(),
+      params: new HttpParams().set('range', range)
+    });
+  }
+
+  exportStudentData(friendCode: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/students/${friendCode}/export.csv`, {
+      headers: this.headers(),
+      responseType: 'blob'
+    });
   }
 
   getStudentLessons(friendCode: string): Observable<{ lessons: AssignableLesson[] }> {
