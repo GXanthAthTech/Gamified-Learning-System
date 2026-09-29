@@ -12,7 +12,9 @@ export class DailyLeaderboardsComponent implements OnInit {
   readonly points = signal<DailyPointsEntry[]>([]);
   readonly fastestClears = signal<DailyFastestClearEntry[]>([]);
   readonly loading = signal(true);
+  readonly exporting = signal(false);
   readonly message = signal('');
+  readonly exportMessage = signal('');
   readonly date = signal('');
 
   ngOnInit(): void {
@@ -22,9 +24,36 @@ export class DailyLeaderboardsComponent implements OnInit {
     });
   }
 
+  exportCsv(): void {
+    if (this.exporting()) return;
+    this.exporting.set(true);
+    this.exportMessage.set('');
+    this.leaderboardService.exportDailyFriendLeaderboards().subscribe({
+      next: (blob) => {
+        this.downloadBlob(blob, `friend-challenge-${this.date() || 'today'}.csv`);
+        this.exporting.set(false);
+      },
+      error: () => {
+        this.exportMessage.set('The leaderboard CSV could not be exported.');
+        this.exporting.set(false);
+      }
+    });
+  }
+
   formatDuration(seconds: number): string {
     const minutes = Math.floor(seconds / 60);
     const remainder = seconds % 60;
     return minutes > 0 ? `${minutes}:${remainder.toString().padStart(2, '0')}` : `0:${remainder.toString().padStart(2, '0')}`;
+  }
+
+  private downloadBlob(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
   }
 }

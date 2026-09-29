@@ -15,6 +15,14 @@ export class TeacherService {
     });
   }
 
+  exportLeaderboard(metric: 'level' | 'streak' | 'points'): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/leaderboard/export.csv`, {
+      headers: this.headers(),
+      params: new HttpParams().set('metric', metric),
+      responseType: 'blob'
+    });
+  }
+
   getStudents(filters: { search: string; minLevel: number; sort: string; direction: 'asc' | 'desc' }): Observable<{ students: StudentRecord[] }> {
     let params = new HttpParams()
       .set('search', filters.search)

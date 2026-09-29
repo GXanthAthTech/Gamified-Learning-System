@@ -13,6 +13,13 @@ export class LeaderboardService {
     return this.http.get<DailyFriendLeaderboards>(`${this.baseUrl}/daily-friends`, { headers: this.headers() });
   }
 
+  exportDailyFriendLeaderboards(): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/daily-friends/export.csv`, {
+      headers: this.headers(),
+      responseType: 'blob'
+    });
+  }
+
   private headers(): HttpHeaders {
     const token = localStorage.getItem('authToken') || localStorage.getItem('token') || '';
     return new HttpHeaders({ Authorization: `Bearer ${token}` });

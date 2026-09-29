@@ -145,29 +145,74 @@ router.get('/students', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+type LeaderboardMetric = 'level' | 'points' | 'streak';
+type MappedStudent = ReturnType<typeof mapStudent>;
+
+async function loadPrivateLeaderboard(metricValue: unknown): Promise<{ students: MappedStudent[]; metric: LeaderboardMetric }> {
+  const requestedMetric = String(metricValue);
+  const metric: LeaderboardMetric = requestedMetric === 'points' || requestedMetric === 'streak' ? requestedMetric : 'level';
+  const order: Record<string, string> = {
+    level: 'level DESC, u.experience_points DESC', points: 'u.experience_points DESC', streak: 'current_streak_value DESC, u.longest_streak DESC'
+  };
+  const result = await pool.query(
+    `SELECT u.id, u.display_name, u.friend_code, u.avatar_key, u.experience_points,
+            u.current_streak, u.longest_streak, u.last_lesson_date,
+            FLOOR((SQRT(8 * u.experience_points + 1) - 1) / 2)::int AS level,
+            CASE WHEN u.last_lesson_date IS NULL OR u.last_lesson_date < CURRENT_DATE - 1 THEN 0 ELSE u.current_streak END AS current_streak_value,
+            COUNT(DISTINCT la.lesson_id) FILTER (WHERE la.percentage >= 40)::int AS completed_lessons
+     FROM users u
+     LEFT JOIN lesson_attempts la ON la.user_id = u.id AND la.is_disregarded = FALSE
+     WHERE u.account_type = 'student'
+     GROUP BY u.id
+     ORDER BY ${order[metric]}, u.display_name ASC`,
+  );
+  return { students: result.rows.map(mapStudent) as MappedStudent[], metric };
+}
+
 router.get('/leaderboard', async (req: AuthenticatedRequest, res: Response) => {
   if (!(await requireTeacher(req, res))) return;
   try {
-    const metric = String(req.query.metric || 'level');
-    const order: Record<string, string> = {
-      level: 'level DESC, u.experience_points DESC', points: 'u.experience_points DESC', streak: 'current_streak_value DESC, u.longest_streak DESC'
-    };
-    const result = await pool.query(
-      `SELECT u.id, u.display_name, u.friend_code, u.avatar_key, u.experience_points,
-              u.current_streak, u.longest_streak, u.last_lesson_date,
-              FLOOR((SQRT(8 * u.experience_points + 1) - 1) / 2)::int AS level,
-              CASE WHEN u.last_lesson_date IS NULL OR u.last_lesson_date < CURRENT_DATE - 1 THEN 0 ELSE u.current_streak END AS current_streak_value,
-              COUNT(DISTINCT la.lesson_id) FILTER (WHERE la.percentage >= 40)::int AS completed_lessons
-       FROM users u
-       LEFT JOIN lesson_attempts la ON la.user_id = u.id AND la.is_disregarded = FALSE
-       WHERE u.account_type = 'student'
-       GROUP BY u.id
-       ORDER BY ${order[metric] || order.level}, u.display_name ASC`,
-    );
-    return res.json({ students: result.rows.map(mapStudent), metric });
+    return res.json(await loadPrivateLeaderboard(req.query.metric));
   } catch (error) {
     console.error('Leaderboard error:', error);
     return res.status(500).json({ message: 'Leaderboard could not be loaded.' });
+  }
+});
+
+router.get('/leaderboard/export.csv', async (req: AuthenticatedRequest, res: Response) => {
+  if (!(await requireTeacher(req, res))) return;
+  try {
+    const data = await loadPrivateLeaderboard(req.query.metric);
+    const metricLabel = data.metric === 'points' ? 'XP' : data.metric === 'streak' ? 'Current Streak' : 'Level';
+    const metricValue = (student: ReturnType<typeof mapStudent>) => data.metric === 'points'
+      ? student.totalXp
+      : data.metric === 'streak'
+        ? student.currentStreak
+        : student.level;
+
+    const rows = [
+      ['Rank', 'Display Name', 'Friend Code', 'Level', 'Total XP', 'Current Streak', 'Longest Streak', 'Completed Lessons', 'Selected Metric', 'Metric Value'].map(csvCell).join(','),
+      ...data.students.map((student, index) => [
+        index + 1,
+        student.displayName,
+        student.friendCode,
+        student.level,
+        student.totalXp,
+        student.currentStreak,
+        student.longestStreak,
+        student.completedLessons,
+        metricLabel,
+        metricValue(student)
+      ].map(csvCell).join(','))
+    ];
+
+    const csv = '\uFEFF' + rows.join('\r\n') + '\r\n';
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="private-leaderboard-${data.metric}.csv"`);
+    return res.send(csv);
+  } catch (error) {
+    console.error('Leaderboard export error:', error);
+    return res.status(500).json({ message: 'Leaderboard export could not be generated.' });
   }
 });
 

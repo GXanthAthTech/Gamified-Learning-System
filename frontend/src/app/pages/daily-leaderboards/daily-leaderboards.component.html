@@ -1,6 +1,9 @@
 <main class="daily-page">
-  <header class="daily-header"><p class="eyebrow">Daily competition</p><h1>Friend Challenge</h1><p>Compete with your friends on points earned today and the fastest lesson clears. Rankings restart each day.</p></header>
-  <p class="status" *ngIf="loading()">Loading today's rankings...</p><p class="status error" *ngIf="message()">{{ message() }}</p>
+  <header class="daily-header">
+    <div class="header-copy"><p class="eyebrow">Daily competition</p><h1>Friend Challenge</h1><p>Compete with your friends on points earned today and the fastest lesson clears. Rankings restart each day.</p></div>
+    <button class="export-button" type="button" (click)="exportCsv()" [disabled]="loading() || exporting() || !!message()">{{ exporting() ? 'Exporting...' : 'Export CSV' }}</button>
+  </header>
+  <p class="status" *ngIf="loading()">Loading today's rankings...</p><p class="status error" *ngIf="message()">{{ message() }}</p><p class="status error" *ngIf="exportMessage()">{{ exportMessage() }}</p>
 
   <div class="board-grid" *ngIf="!loading() && !message()">
     <section class="leaderboard-card">
