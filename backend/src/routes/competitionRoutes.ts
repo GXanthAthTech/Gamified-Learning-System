@@ -69,6 +69,36 @@ function effectiveDeadline(competitionEnd: Date | string, startedAt: Date | stri
   return personal < end ? personal : end;
 }
 
+function formatUtcDateTime(date: Date): string {
+  return `${date.toISOString().replace('T', ' ').replace('.000Z', ' UTC')}`;
+}
+
+function competitionNotificationBody(options: {
+  title: string;
+  availableFrom: Date;
+  availableUntil: Date;
+  registrationDeadline: Date | null;
+  requiredLevel: number | null;
+  quizCount: number;
+}): string {
+  const lines = [
+    `A new competition, "${options.title}", is available for you to join.`,
+    `Starts: ${formatUtcDateTime(options.availableFrom)}`,
+    `Ends: ${formatUtcDateTime(options.availableUntil)}`,
+    `Quizzes: ${options.quizCount}`
+  ];
+
+  if (options.registrationDeadline) {
+    lines.push(`Registration deadline: ${formatUtcDateTime(options.registrationDeadline)}`);
+  }
+  if (options.requiredLevel != null) {
+    lines.push(`Minimum level: ${options.requiredLevel}`);
+  }
+
+  lines.push('Open Competitions from the top navigation to view the details and register.');
+  return lines.join('\n');
+}
+
 async function getAccount(userId: number) {
   const result = await pool.query(
     `SELECT account_type, display_name, experience_points::float
@@ -336,8 +366,50 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       );
     }
 
+    // Competition announcements use the existing student broadcast-notification system.
+    // Eligibility is snapshotted at creation time so later level changes do not alter recipients.
+    const notificationTitle = `New competition: ${title}`.slice(0, 160);
+    const notificationBody = competitionNotificationBody({
+      title,
+      availableFrom,
+      availableUntil,
+      registrationDeadline,
+      requiredLevel,
+      quizCount: lessonResult.rows.length
+    });
+
+    const notificationResult = await client.query(
+      `INSERT INTO broadcast_notifications (teacher_user_id, title, body)
+       VALUES ($1, $2, $3)
+       RETURNING id`,
+      [req.user!.id, notificationTitle, notificationBody]
+    );
+    const notificationId = Number(notificationResult.rows[0].id);
+
+    // The application's level curve is triangular: level L begins at L * (L + 1) / 2 XP.
+    // Converting the optional level requirement to its XP threshold lets PostgreSQL select
+    // only currently eligible students without exposing or duplicating client-side logic.
+    const requiredExperience = requiredLevel == null
+      ? null
+      : (requiredLevel * (requiredLevel + 1)) / 2;
+
+    const recipientResult = await client.query(
+      `INSERT INTO broadcast_notification_recipients (notification_id, student_user_id)
+       SELECT $1, id
+       FROM users
+       WHERE account_type = 'student'
+         AND ($2::numeric IS NULL OR COALESCE(experience_points, 0) >= $2::numeric)
+       ON CONFLICT (notification_id, student_user_id) DO NOTHING
+       RETURNING student_user_id`,
+      [notificationId, requiredExperience]
+    );
+
     await client.query('COMMIT');
-    return res.status(201).json({ message: 'Competition created successfully.', competitionId });
+    return res.status(201).json({
+      message: 'Competition created successfully.',
+      competitionId,
+      notifiedStudentCount: recipientResult.rowCount || 0
+    });
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('Create competition error:', error);
