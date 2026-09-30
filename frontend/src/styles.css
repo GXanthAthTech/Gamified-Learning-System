@@ -142,3 +142,238 @@ html.dark-theme .settings-toggle-row { border-color: #2a3547 !important; }
 html.dark-theme input,
 html.dark-theme textarea,
 html.dark-theme select { color-scheme: dark; }
+
+/* Dark-theme coverage fixes ------------------------------------------------
+   Some feature components define their own light surfaces. Keep these
+   overrides global so the user's theme is applied consistently without
+   changing feature-specific component logic. */
+
+/* Dashboard quest rows */
+html.dark-theme .daily-quest-row {
+  background: #111827 !important;
+  color: #e5e7eb !important;
+  border-color: #2a3547 !important;
+}
+html.dark-theme .daily-quest-row.quest-done {
+  background: #10231d !important;
+  border-color: #2f6a52 !important;
+}
+html.dark-theme .daily-quest-copy > span,
+html.dark-theme .quest-progress-row small,
+html.dark-theme .daily-quests-heading p:last-child {
+  color: #9aa8bb !important;
+}
+html.dark-theme .quest-progress-track,
+html.dark-theme .xp-track {
+  background: #2a3547 !important;
+}
+
+/* My Lessons */
+html.dark-theme .lesson-panel,
+html.dark-theme .filter-bar,
+html.dark-theme .lesson-details-card,
+html.dark-theme .pagination,
+html.dark-theme .pagination-controls button {
+  background: #111827 !important;
+  color: #e5e7eb !important;
+  border-color: #2a3547 !important;
+}
+html.dark-theme .filter-bar input,
+html.dark-theme .filter-bar select {
+  background: #0f172a !important;
+  color: #e5e7eb !important;
+  border-color: #3a4659 !important;
+}
+html.dark-theme .lesson-table th {
+  background: #172033 !important;
+  color: #a8b5c8 !important;
+  border-color: #2a3547 !important;
+}
+html.dark-theme .lesson-table td {
+  background: #111827 !important;
+  color: #d7deea !important;
+  border-color: #2a3547 !important;
+}
+html.dark-theme .ticket-row:hover,
+html.dark-theme .ticket-row:focus,
+html.dark-theme .ticket-row.expanded {
+  background: #172b46 !important;
+}
+html.dark-theme .ticket-row:hover td,
+html.dark-theme .ticket-row:focus td,
+html.dark-theme .ticket-row.expanded td {
+  background: #172b46 !important;
+}
+html.dark-theme .expanded-row td {
+  background: #0f172a !important;
+  border-color: #2a3547 !important;
+}
+html.dark-theme .lesson-title,
+html.dark-theme .details-heading h2,
+html.dark-theme .lesson-details dd {
+  color: #f1f5f9 !important;
+}
+html.dark-theme .lesson-details div,
+html.dark-theme .lessons-tabs {
+  background: #172033 !important;
+  border-color: #2a3547 !important;
+}
+html.dark-theme .lesson-details dt,
+html.dark-theme .attempt-limit,
+html.dark-theme .pagination,
+html.dark-theme .filter-bar label > span {
+  color: #9aa8bb !important;
+}
+html.dark-theme .pagination-controls button:not(:disabled) {
+  color: #8ab4ff !important;
+}
+html.dark-theme .pagination-controls button:disabled {
+  color: #657287 !important;
+}
+
+/* Quest Board section shells */
+html.dark-theme .quest-section {
+  background: #111827 !important;
+  color: #e5e7eb !important;
+  border-color: #2a3547 !important;
+}
+html.dark-theme .quest-card,
+html.dark-theme .permanent-quest {
+  background: #0f172a !important;
+  color: #e5e7eb !important;
+  border-color: #2a3547 !important;
+}
+html.dark-theme .quest-card.quest-complete,
+html.dark-theme .permanent-quest.quest-complete {
+  background: #10231d !important;
+  border-color: #2f6a52 !important;
+}
+html.dark-theme .quest-description,
+html.dark-theme .permanent-quest p,
+html.dark-theme .section-heading p:last-child,
+html.dark-theme .hero-copy,
+html.dark-theme .hero-summary span:last-child,
+html.dark-theme .progress-row strong {
+  color: #9aa8bb !important;
+}
+html.dark-theme .progress-track {
+  background: #2a3547 !important;
+}
+
+/* Student Registry */
+html.dark-theme .registry-page .table-wrap {
+  background: #111827 !important;
+  color: #e5e7eb !important;
+  border-color: #2a3547 !important;
+}
+html.dark-theme .registry-page table,
+html.dark-theme .registry-page thead,
+html.dark-theme .registry-page tbody,
+html.dark-theme .registry-page tr {
+  background: transparent !important;
+  color: #e5e7eb !important;
+}
+html.dark-theme .registry-page th {
+  background: #172033 !important;
+  color: #a8b5c8 !important;
+  border-color: #2a3547 !important;
+}
+html.dark-theme .registry-page td {
+  background: #111827 !important;
+  color: #d7deea !important;
+  border-color: #2a3547 !important;
+}
+html.dark-theme .registry-page tbody tr:hover td {
+  background: #172b46 !important;
+}
+html.dark-theme .registry-page td a {
+  color: #7fb3ff !important;
+}
+
+/* Profile destructive action */
+html.dark-theme .danger-zone {
+  background: #241519 !important;
+  border-color: #6b3038 !important;
+  color: #f3e4e6 !important;
+}
+html.dark-theme .danger-zone h3 {
+  color: #ffd6db !important;
+}
+html.dark-theme .danger-zone p {
+  color: #d0a8ad !important;
+}
+html.dark-theme .danger-zone .mdc-button,
+html.dark-theme .danger-zone button {
+  border-color: #a85d68 !important;
+  color: #ff9faa !important;
+}
+
+/* Lesson result summary */
+html.dark-theme .grade-summary div {
+  background: #172033 !important;
+  color: #e5e7eb !important;
+  border: 1px solid #2a3547 !important;
+}
+html.dark-theme .grade-summary span {
+  color: #9aa8bb !important;
+}
+html.dark-theme .grade-summary strong {
+  color: #76a7ff !important;
+}
+
+/* Standard lesson answer choices: make the selected answer unmistakable. */
+html.dark-theme .option-button {
+  background: #111827 !important;
+  color: #e5e7eb !important;
+  border-color: #3a4659 !important;
+}
+html.dark-theme .option-button > span {
+  background: #253047 !important;
+  color: #dce6f6 !important;
+}
+html.dark-theme .option-button:hover:not(:disabled) {
+  background: #172033 !important;
+  border-color: #6684aa !important;
+}
+html.dark-theme .option-button.selected {
+  background: #173a68 !important;
+  color: #ffffff !important;
+  border-color: #77b5ff !important;
+  box-shadow: inset 0 0 0 1px #77b5ff, 0 0 0 2px rgba(119, 181, 255, .12) !important;
+}
+html.dark-theme .option-button.selected > span {
+  background: #77b5ff !important;
+  color: #071426 !important;
+}
+
+/* Competition answer choices use a separate .option class. */
+html.dark-theme .competition-quiz-page .option {
+  background: #111827 !important;
+  color: #e5e7eb !important;
+  border-color: #3a4659 !important;
+}
+html.dark-theme .competition-quiz-page .option:hover:not(:disabled) {
+  background: #172033 !important;
+  border-color: #6684aa !important;
+}
+html.dark-theme .competition-quiz-page .option.selected {
+  background: #173a68 !important;
+  color: #ffffff !important;
+  border-color: #77b5ff !important;
+  box-shadow: inset 0 0 0 1px #77b5ff !important;
+}
+html.dark-theme .competition-quiz-page .option-letter {
+  background: #253047 !important;
+  color: #dce6f6 !important;
+}
+html.dark-theme .competition-quiz-page .option.selected .option-letter {
+  background: #77b5ff !important;
+  color: #071426 !important;
+}
+
+/* Keep common light-only chips/cards readable in dark mode. */
+html.dark-theme .reset-chip,
+html.dark-theme .progress-pill,
+html.dark-theme .archived-label {
+  border-color: #34425a !important;
+}
