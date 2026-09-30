@@ -1,6 +1,7 @@
 import { Response, Router } from 'express';
 import { pool } from '../db';
 import { authenticate, AuthenticatedRequest } from '../middleware/authenticate';
+import { syncAutomaticAchievements } from '../achievementUtils';
 
 const router = Router();
 router.use(authenticate);
@@ -18,6 +19,7 @@ type CompetitionCreateInput = {
   participantTimeLimitMinutes?: number | null;
   leaderboardVisibility?: LeaderboardVisibility;
   requireSequence?: boolean;
+  winnerAchievementId?: number | null;
   lessonIds?: number[];
 };
 
@@ -127,11 +129,13 @@ async function requireTeacher(req: AuthenticatedRequest, res: Response): Promise
 async function loadCompetitionCore(competitionId: number) {
   const result = await pool.query(
     `SELECT c.*, u.display_name AS teacher_name,
+            wa.code AS winner_achievement_code, wa.name AS winner_achievement_name, wa.description AS winner_achievement_description, wa.badge_key AS winner_achievement_badge_key,
             (SELECT COUNT(*)::int FROM competition_quizzes cq WHERE cq.competition_id = c.id) AS quiz_count,
             (SELECT COUNT(*)::int FROM competition_registrations cr WHERE cr.competition_id = c.id) AS participant_count,
             COALESCE((SELECT SUM(cq.total_points)::int FROM competition_quizzes cq WHERE cq.competition_id = c.id), 0) AS possible_points
      FROM competitions c
      JOIN users u ON u.id = c.created_by_user_id
+     LEFT JOIN achievements wa ON wa.id = c.winner_achievement_id
      WHERE c.id = $1`,
     [competitionId]
   );
@@ -160,6 +164,13 @@ function mapCompetitionSummary(row: any, currentUserId: number, currentLevel: nu
     participantTimeLimitMinutes: row.participant_time_limit_minutes == null ? null : Number(row.participant_time_limit_minutes),
     leaderboardVisibility: row.leaderboard_visibility as LeaderboardVisibility,
     requireSequence: Boolean(row.require_sequence),
+    winnerBadge: row.winner_achievement_id == null ? null : {
+      id: Number(row.winner_achievement_id),
+      code: row.winner_achievement_code,
+      name: row.winner_achievement_name,
+      description: row.winner_achievement_description,
+      badgeKey: row.winner_achievement_badge_key
+    },
     quizCount: Number(row.quiz_count || 0),
     participantCount: Number(row.participant_count || 0),
     possiblePoints: Number(row.possible_points || 0),
@@ -171,6 +182,99 @@ function mapCompetitionSummary(row: any, currentUserId: number, currentLevel: nu
     isOwner: Number(row.created_by_user_id) === currentUserId
   };
 }
+
+async function loadLeaderboardRows(competitionId: number) {
+  return pool.query(
+    `WITH totals AS (
+       SELECT competition_id, COUNT(*)::int AS total_quizzes, COALESCE(SUM(total_points), 0)::int AS total_possible
+       FROM competition_quizzes
+       WHERE competition_id = $1
+       GROUP BY competition_id
+     ), scores AS (
+       SELECT cr.user_id,
+              u.display_name,
+              u.friend_code,
+              cr.joined_at,
+              cr.completed_at,
+              COUNT(ca.id)::int AS quizzes_completed,
+              COALESCE(SUM(ca.score), 0)::int AS score,
+              COALESCE(SUM(ca.duration_seconds), 0)::int AS total_duration_seconds,
+              MAX(ca.completed_at) AS last_submission_at
+       FROM competition_registrations cr
+       JOIN users u ON u.id = cr.user_id
+       LEFT JOIN competition_quizzes cq ON cq.competition_id = cr.competition_id
+       LEFT JOIN competition_attempts ca ON ca.competition_quiz_id = cq.id AND ca.user_id = cr.user_id
+       WHERE cr.competition_id = $1
+       GROUP BY cr.user_id, u.display_name, u.friend_code, cr.joined_at, cr.completed_at
+     )
+     SELECT s.*, t.total_quizzes, t.total_possible,
+            CASE WHEN t.total_possible > 0 THEN ROUND((100.0 * s.score / t.total_possible)::numeric, 2)::float ELSE 0 END AS percentage,
+            (s.quizzes_completed = t.total_quizzes) AS complete
+     FROM scores s
+     CROSS JOIN totals t
+     ORDER BY s.score DESC,
+              (s.quizzes_completed = t.total_quizzes) DESC,
+              CASE WHEN s.quizzes_completed = t.total_quizzes THEN s.total_duration_seconds ELSE 2147483647 END ASC,
+              s.completed_at ASC NULLS LAST,
+              s.display_name ASC,
+              s.user_id ASC`,
+    [competitionId]
+  );
+}
+
+async function awardEndedCompetitionAchievements(competitionId: number): Promise<void> {
+  const competitionResult = await pool.query(
+    `SELECT winner_achievement_id, available_until
+     FROM competitions
+     WHERE id = $1`,
+    [competitionId]
+  );
+  if (!competitionResult.rows.length) return;
+  const competition = competitionResult.rows[0];
+  if (new Date() <= new Date(competition.available_until)) return;
+
+  const standings = await loadLeaderboardRows(competitionId);
+  if (!standings.rows.length || !Boolean(standings.rows[0].complete)) return;
+  const winnerId = Number(standings.rows[0].user_id);
+
+  if (competition.winner_achievement_id != null) {
+    await pool.query(
+      `INSERT INTO user_achievements (user_id, achievement_id)
+       SELECT $1, id
+       FROM achievements
+       WHERE id = $2 AND competition_selectable = TRUE
+       ON CONFLICT (user_id, achievement_id) DO NOTHING`,
+      [winnerId, Number(competition.winner_achievement_id)]
+    );
+  }
+
+  await syncAutomaticAchievements(pool, winnerId);
+}
+
+router.get('/teacher/winner-badges', async (req: AuthenticatedRequest, res: Response) => {
+  if (!(await requireTeacher(req, res))) return;
+
+  try {
+    const result = await pool.query(
+      `SELECT id, code, name, description, badge_key
+       FROM achievements
+       WHERE competition_selectable = TRUE
+       ORDER BY id ASC`
+    );
+    return res.json({
+      badges: result.rows.map((row: any) => ({
+        id: Number(row.id),
+        code: row.code,
+        name: row.name,
+        description: row.description,
+        badgeKey: row.badge_key
+      }))
+    });
+  } catch (error) {
+    console.error('Competition winner badge list error:', error);
+    return res.status(500).json({ message: 'Competition winner badges could not be loaded.' });
+  }
+});
 
 router.get('/teacher/quizzes', async (req: AuthenticatedRequest, res: Response) => {
   if (!(await requireTeacher(req, res))) return;
@@ -212,12 +316,14 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
 
     const result = await pool.query(
       `SELECT c.*, u.display_name AS teacher_name,
+              wa.code AS winner_achievement_code, wa.name AS winner_achievement_name, wa.description AS winner_achievement_description, wa.badge_key AS winner_achievement_badge_key,
               (SELECT COUNT(*)::int FROM competition_quizzes cq WHERE cq.competition_id = c.id) AS quiz_count,
               (SELECT COUNT(*)::int FROM competition_registrations cr WHERE cr.competition_id = c.id) AS participant_count,
               COALESCE((SELECT SUM(cq.total_points)::int FROM competition_quizzes cq WHERE cq.competition_id = c.id), 0) AS possible_points,
               EXISTS(SELECT 1 FROM competition_registrations mine WHERE mine.competition_id = c.id AND mine.user_id = $1) AS registered
        FROM competitions c
        JOIN users u ON u.id = c.created_by_user_id
+       LEFT JOIN achievements wa ON wa.id = c.winner_achievement_id
        ORDER BY
          CASE
            WHEN CURRENT_TIMESTAMP BETWEEN c.available_from AND c.available_until THEN 0
@@ -228,6 +334,9 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
          c.id DESC`,
       [req.user!.id]
     );
+
+    const endedCompetitions = result.rows.filter((row: any) => new Date() > new Date(row.available_until));
+    await Promise.all(endedCompetitions.map((row: any) => awardEndedCompetitionAchievements(Number(row.id))));
 
     return res.json({
       accountType: account.accountType,
@@ -258,6 +367,9 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
     : Number(input.participantTimeLimitMinutes);
   const leaderboardVisibility: LeaderboardVisibility = input.leaderboardVisibility === 'final' ? 'final' : 'live';
   const requireSequence = input.requireSequence !== false;
+  const winnerAchievementId = input.winnerAchievementId == null || input.winnerAchievementId === ('' as any)
+    ? null
+    : Number(input.winnerAchievementId);
   const lessonIds = Array.from(new Set((input.lessonIds || []).map(Number).filter(Number.isInteger)));
 
   if (!title) return res.status(400).json({ message: 'Competition title is required.' });
@@ -270,6 +382,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   if (requiredLevel != null && (!Number.isInteger(requiredLevel) || requiredLevel < 0 || requiredLevel > 1000)) return res.status(400).json({ message: 'Required level must be a whole number of 0 or greater.' });
   if (maxParticipants != null && (!Number.isInteger(maxParticipants) || maxParticipants < 1 || maxParticipants > 100000)) return res.status(400).json({ message: 'Maximum participants must be a positive whole number.' });
   if (participantTimeLimitMinutes != null && (!Number.isInteger(participantTimeLimitMinutes) || participantTimeLimitMinutes < 1 || participantTimeLimitMinutes > 1440)) return res.status(400).json({ message: 'Participant time limit must be between 1 and 1,440 minutes.' });
+  if (winnerAchievementId != null && (!Number.isInteger(winnerAchievementId) || winnerAchievementId < 1)) return res.status(400).json({ message: 'Winner badge selection is invalid.' });
   if (lessonIds.length === 0) return res.status(400).json({ message: 'Select at least one quiz for the competition.' });
 
   const client = await pool.connect();
@@ -289,11 +402,22 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(400).json({ message: 'One or more selected quizzes are unavailable.' });
     }
 
+    if (winnerAchievementId != null) {
+      const badgeResult = await client.query(
+        `SELECT id FROM achievements WHERE id = $1 AND competition_selectable = TRUE`,
+        [winnerAchievementId]
+      );
+      if (!badgeResult.rows.length) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ message: 'The selected winner badge is not available.' });
+      }
+    }
+
     const competitionResult = await client.query(
       `INSERT INTO competitions
         (created_by_user_id, title, description, available_from, available_until, registration_deadline,
-         required_level, max_participants, participant_time_limit_minutes, leaderboard_visibility, require_sequence)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+         required_level, max_participants, participant_time_limit_minutes, leaderboard_visibility, require_sequence, winner_achievement_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
        RETURNING id`,
       [
         req.user!.id,
@@ -306,7 +430,8 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
         maxParticipants,
         participantTimeLimitMinutes,
         leaderboardVisibility,
-        requireSequence
+        requireSequence,
+        winnerAchievementId
       ]
     );
     const competitionId = Number(competitionResult.rows[0].id);
@@ -907,41 +1032,8 @@ router.get('/:id/leaderboard', async (req: AuthenticatedRequest, res: Response) 
       return res.status(403).json({ message: 'This leaderboard will be revealed after the competition ends.' });
     }
 
-    const result = await pool.query(
-      `WITH totals AS (
-         SELECT competition_id, COUNT(*)::int AS total_quizzes, COALESCE(SUM(total_points), 0)::int AS total_possible
-         FROM competition_quizzes
-         WHERE competition_id = $1
-         GROUP BY competition_id
-       ), scores AS (
-         SELECT cr.user_id,
-                u.display_name,
-                u.friend_code,
-                cr.joined_at,
-                cr.completed_at,
-                COUNT(ca.id)::int AS quizzes_completed,
-                COALESCE(SUM(ca.score), 0)::int AS score,
-                COALESCE(SUM(ca.duration_seconds), 0)::int AS total_duration_seconds,
-                MAX(ca.completed_at) AS last_submission_at
-         FROM competition_registrations cr
-         JOIN users u ON u.id = cr.user_id
-         LEFT JOIN competition_quizzes cq ON cq.competition_id = cr.competition_id
-         LEFT JOIN competition_attempts ca ON ca.competition_quiz_id = cq.id AND ca.user_id = cr.user_id
-         WHERE cr.competition_id = $1
-         GROUP BY cr.user_id, u.display_name, u.friend_code, cr.joined_at, cr.completed_at
-       )
-       SELECT s.*, t.total_quizzes, t.total_possible,
-              CASE WHEN t.total_possible > 0 THEN ROUND((100.0 * s.score / t.total_possible)::numeric, 2)::float ELSE 0 END AS percentage,
-              (s.quizzes_completed = t.total_quizzes) AS complete
-       FROM scores s
-       CROSS JOIN totals t
-       ORDER BY s.score DESC,
-                (s.quizzes_completed = t.total_quizzes) DESC,
-                CASE WHEN s.quizzes_completed = t.total_quizzes THEN s.total_duration_seconds ELSE 2147483647 END ASC,
-                s.completed_at ASC NULLS LAST,
-                s.display_name ASC`,
-      [competitionId]
-    );
+    const result = await loadLeaderboardRows(competitionId);
+    if (ended) await awardEndedCompetitionAchievements(competitionId);
 
     return res.json({
       leaderboard: result.rows.map((row: any, index: number) => ({

@@ -2,6 +2,7 @@ import { Response, Router } from 'express';
 import { pool } from '../db';
 import { authenticate, AuthenticatedRequest } from '../middleware/authenticate';
 import { ensurePowerupRows } from '../powerupUtils';
+import { syncAutomaticAchievements } from '../achievementUtils';
 
 const router = Router();
 
@@ -136,7 +137,7 @@ router.get('/dashboard-summary', async (req: AuthenticatedRequest, res: Response
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const result = await pool.query(
-      `SELECT l.id, l.title, l.description, l.estimated_minutes, l.max_attempts, l.status, l.lesson_type, l.content, l.time_limit_minutes, l.created_at, l.updated_at,
+      `SELECT l.id, l.title, l.description, l.estimated_minutes, l.max_attempts, l.status, l.lesson_type, l.content, l.time_limit_minutes, l.difficulty_track_code, l.created_at, l.updated_at,
               (SELECT COUNT(*)::int FROM lesson_questions q WHERE q.lesson_id = l.id) AS question_count,
               COUNT(a.id)::int AS attempts_used,
               MAX(a.score)::int AS best_score,
@@ -152,7 +153,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     return res.json({ lessons: result.rows.map((row) => ({
       id: row.id, title: row.title, description: row.description,
       estimatedMinutes: row.estimated_minutes, maxAttempts: row.max_attempts, status: row.status,
-      lessonType: row.lesson_type || 'quiz', content: row.content || '', timeLimitMinutes: row.time_limit_minutes, questionCount: row.question_count,
+      lessonType: row.lesson_type || 'quiz', content: row.content || '', timeLimitMinutes: row.time_limit_minutes, difficultyTrackCode: row.difficulty_track_code, questionCount: row.question_count,
       attemptsUsed: row.attempts_used, attemptsRemaining: Math.max(0, row.max_attempts - row.attempts_used),
       bestScore: row.best_score, totalPoints: row.total_points, bestPercentage: row.best_percentage,
       createdAt: row.created_at, updatedAt: row.updated_at
@@ -168,7 +169,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
   if (!Number.isInteger(lessonId)) return res.status(400).json({ message: 'Invalid lesson id.' });
   try {
     const lessonResult = await pool.query(
-      `SELECT l.id, l.title, l.description, l.estimated_minutes, l.max_attempts, l.status, l.lesson_type, l.content, l.time_limit_minutes, l.created_at, l.updated_at,
+      `SELECT l.id, l.title, l.description, l.estimated_minutes, l.max_attempts, l.status, l.lesson_type, l.content, l.time_limit_minutes, l.difficulty_track_code, l.created_at, l.updated_at,
               (SELECT COUNT(*)::int FROM lesson_questions q WHERE q.lesson_id = l.id) AS question_count,
               COUNT(a.id)::int AS attempts_used,
               MAX(a.score)::int AS best_score,
@@ -192,7 +193,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
     return res.json({ lesson: {
       id: lesson.id, title: lesson.title, description: lesson.description,
       estimatedMinutes: lesson.estimated_minutes, maxAttempts: lesson.max_attempts, status: lesson.status,
-      lessonType: lesson.lesson_type || 'quiz', content: lesson.content || '', timeLimitMinutes: lesson.time_limit_minutes, questionCount: questionsResult.rows.length === 0 ? 0 : questionMap.size,
+      lessonType: lesson.lesson_type || 'quiz', content: lesson.content || '', timeLimitMinutes: lesson.time_limit_minutes, difficultyTrackCode: lesson.difficulty_track_code, questionCount: questionsResult.rows.length === 0 ? 0 : questionMap.size,
       attemptsUsed: lesson.attempts_used, attemptsRemaining: Math.max(0, lesson.max_attempts - lesson.attempts_used),
       bestScore: lesson.best_score, bestPercentage: lesson.best_percentage,
       createdAt: lesson.created_at, updatedAt: lesson.updated_at, questions: Array.from(questionMap.values())
@@ -220,7 +221,7 @@ router.patch('/:id/status', async (req: AuthenticatedRequest, res: Response) => 
     const result = await pool.query(
       `UPDATE lessons
        SET status = $1, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $2 AND owner_user_id = $3
+       WHERE id = $2 AND owner_user_id = $3 AND difficulty_template_code IS NULL
        RETURNING id, status, updated_at`,
       [status, lessonId, req.user!.id]
     );
@@ -252,7 +253,7 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
 
   try {
     const result = await pool.query(
-      'DELETE FROM lessons WHERE id = $1 AND owner_user_id = $2 RETURNING id',
+      'DELETE FROM lessons WHERE id = $1 AND owner_user_id = $2 AND difficulty_template_code IS NULL RETURNING id',
       [lessonId, req.user!.id]
     );
 
@@ -457,6 +458,7 @@ router.post('/:id/attempts', async (req: AuthenticatedRequest, res: Response) =>
        RETURNING achievement_id`,
       [userId, achievementCodes]
     );
+    const milestoneAchievementsAwarded = await syncAutomaticAchievements(client, userId);
 
     await client.query('COMMIT');
     const row = saved.rows[0];
@@ -483,7 +485,7 @@ router.post('/:id/attempts', async (req: AuthenticatedRequest, res: Response) =>
         progression: progressionFromExperience(newExperiencePoints),
         currentStreak,
         longestStreak,
-        achievementsAwarded: awardedAchievements.rowCount ?? 0
+        achievementsAwarded: (awardedAchievements.rowCount ?? 0) + milestoneAchievementsAwarded
       }
     });
   } catch (error) {
@@ -523,7 +525,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
     return res.status(201).json({ message: 'Lesson uploaded successfully.', lesson: {
       id: row.id, title: row.title, description: row.description, estimatedMinutes: row.estimated_minutes,
       maxAttempts: row.max_attempts, status: row.status, lessonType: row.lesson_type || 'quiz', content: row.content || '',
-      timeLimitMinutes: row.time_limit_minutes, questionCount: input.questions!.length, attemptsUsed: 0, attemptsRemaining: row.max_attempts,
+      timeLimitMinutes: row.time_limit_minutes, difficultyTrackCode: null, questionCount: input.questions!.length, attemptsUsed: 0, attemptsRemaining: row.max_attempts,
       bestScore: null, totalPoints: null, bestPercentage: null, createdAt: row.created_at, updatedAt: row.updated_at
     }});
   } catch (error) {

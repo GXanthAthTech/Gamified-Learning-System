@@ -1,6 +1,7 @@
 import { Response, Router } from 'express';
 import { pool } from '../db';
 import { authenticate, AuthenticatedRequest } from '../middleware/authenticate';
+import { syncAutomaticAchievements } from '../achievementUtils';
 
 const router = Router();
 const allowedAvatars = new Set(['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4']);
@@ -85,6 +86,7 @@ router.use(authenticate);
 
 router.get('/me', async (req: AuthenticatedRequest, res: Response) => {
   try {
+    await syncAutomaticAchievements(pool, req.user!.id);
     const profile = await loadProfile(req.user!.id);
     if (!profile) return res.status(404).json({ message: 'Profile not found.' });
     return res.json({ profile });
@@ -203,6 +205,7 @@ router.post('/me/friend-requests', async (req: AuthenticatedRequest, res: Respon
       if (Number(friendship.requester_user_id) === viewerId) return res.status(409).json({ message: 'A friend request has already been sent.' });
 
       await pool.query(`UPDATE friend_relationships SET status = 'accepted', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [friendship.id]);
+      await Promise.all([syncAutomaticAchievements(pool, viewerId), syncAutomaticAchievements(pool, targetId)]);
       console.info(`[FriendRequest:${requestId}] reciprocal request auto-accepted`, { elapsedMs: Date.now() - startedAt });
       return res.json({ message: `You and ${target.rows[0].display_name} are now friends.` });
     }
@@ -246,10 +249,15 @@ router.post('/me/friend-requests/:requestId/accept', async (req: AuthenticatedRe
   try {
     const result = await pool.query(
       `UPDATE friend_relationships SET status = 'accepted', updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1 AND addressee_user_id = $2 AND status = 'pending' RETURNING id`,
+       WHERE id = $1 AND addressee_user_id = $2 AND status = 'pending'
+       RETURNING id, requester_user_id, addressee_user_id`,
       [Number(req.params.requestId), req.user!.id]
     );
     if (!result.rows.length) return res.status(404).json({ message: 'Friend request not found.' });
+    await Promise.all([
+      syncAutomaticAchievements(pool, Number(result.rows[0].requester_user_id)),
+      syncAutomaticAchievements(pool, Number(result.rows[0].addressee_user_id))
+    ]);
     return res.json({ message: 'Friend request accepted.' });
   } catch (error) {
     console.error('Accept friend request error:', error);
@@ -327,6 +335,12 @@ router.get('/:friendCode', async (req: AuthenticatedRequest, res: Response) => {
 
     const targetRow = userResult.rows[0];
     const targetId = Number(targetRow.id);
+
+    try {
+      await syncAutomaticAchievements(pool, targetId);
+    } catch (achievementSyncError) {
+      console.error(`[ProfileSearch:${requestId}] automatic achievement sync failed; continuing`, achievementSyncError);
+    }
 
     // Achievements are non-essential profile decoration. If a migrated Railway DB
     // is missing/locking that table, return the profile without badges instead of hanging.

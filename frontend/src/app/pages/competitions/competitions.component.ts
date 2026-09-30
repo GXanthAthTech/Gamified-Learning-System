@@ -11,6 +11,7 @@ import {
   CompetitionLeaderboardEntry,
   CompetitionLeaderboardVisibility,
   CompetitionSummary,
+  CompetitionWinnerBadge,
   TeacherCompetitionQuiz
 } from '../../models/competition.model';
 import { AuthService } from '../../services/auth.service';
@@ -33,6 +34,7 @@ export class CompetitionsComponent {
   readonly detail = signal<CompetitionDetail | null>(null);
   readonly leaderboard = signal<CompetitionLeaderboardEntry[]>([]);
   readonly teacherQuizzes = signal<TeacherCompetitionQuiz[]>([]);
+  readonly winnerBadges = signal<CompetitionWinnerBadge[]>([]);
   readonly selectedQuizIds = signal<Set<number>>(new Set());
   readonly loading = signal(true);
   readonly actionBusy = signal(false);
@@ -58,7 +60,8 @@ export class CompetitionsComponent {
     maxParticipants: null as number | null,
     participantTimeLimitMinutes: null as number | null,
     leaderboardVisibility: 'live' as CompetitionLeaderboardVisibility,
-    requireSequence: true
+    requireSequence: true,
+    winnerAchievementId: null as number | null
   };
 
   constructor() {
@@ -77,7 +80,10 @@ export class CompetitionsComponent {
   toggleCreate(): void {
     const next = !this.createOpen();
     this.createOpen.set(next);
-    if (next && this.teacherQuizzes().length === 0) this.loadTeacherQuizzes();
+    if (next) {
+      if (this.teacherQuizzes().length === 0) this.loadTeacherQuizzes();
+      if (this.winnerBadges().length === 0) this.loadWinnerBadges();
+    }
   }
 
   toggleQuiz(id: number): void {
@@ -124,6 +130,7 @@ export class CompetitionsComponent {
       participantTimeLimitMinutes: this.numberOrNull(this.form.participantTimeLimitMinutes),
       leaderboardVisibility: this.form.leaderboardVisibility,
       requireSequence: this.form.requireSequence,
+      winnerAchievementId: this.numberOrNull(this.form.winnerAchievementId),
       lessonIds: this.teacherQuizzes().filter((quiz) => this.selectedQuizIds().has(quiz.id)).map((quiz) => quiz.id)
     };
 
@@ -195,6 +202,12 @@ export class CompetitionsComponent {
     return minutes > 0 ? `${minutes}m ${remainder}s` : `${remainder}s`;
   }
 
+  selectedWinnerBadge(): CompetitionWinnerBadge | null {
+    const selectedId = this.numberOrNull(this.form.winnerAchievementId);
+    if (selectedId === null) return null;
+    return this.winnerBadges().find((badge) => badge.id === selectedId) || null;
+  }
+
   private loadList(): void {
     this.loading.set(true);
     this.competitionService.listCompetitions().subscribe({
@@ -202,7 +215,10 @@ export class CompetitionsComponent {
         this.competitions.set(competitions);
         this.currentLevel.set(currentLevel);
         this.loading.set(false);
-        if (this.isTeacher()) this.loadTeacherQuizzes();
+        if (this.isTeacher()) {
+          this.loadTeacherQuizzes();
+          this.loadWinnerBadges();
+        }
       },
       error: (error) => {
         this.errorMessage.set(error.error?.message || 'Competitions could not be loaded.');
@@ -232,6 +248,14 @@ export class CompetitionsComponent {
     this.competitionService.getTeacherQuizzes().subscribe({
       next: ({ quizzes }) => this.teacherQuizzes.set(quizzes),
       error: (error) => this.errorMessage.set(error.error?.message || 'Teacher quizzes could not be loaded.')
+    });
+  }
+
+  private loadWinnerBadges(): void {
+    if (!this.isTeacher()) return;
+    this.competitionService.getWinnerBadges().subscribe({
+      next: ({ badges }) => this.winnerBadges.set(badges),
+      error: (error) => this.errorMessage.set(error.error?.message || 'Winner badges could not be loaded.')
     });
   }
 

@@ -38,6 +38,14 @@
             <option value="final">Reveal after competition ends</option>
           </select>
         </label>
+        <label class="field winner-badge-field">Winner badge <span>(optional)</span>
+          <select [(ngModel)]="form.winnerAchievementId">
+            <option [ngValue]="null">No special winner badge</option>
+            <option *ngFor="let badge of winnerBadges()" [ngValue]="badge.id">{{ badge.name }}</option>
+          </select>
+          <small *ngIf="selectedWinnerBadge() as badge; else defaultWinnerBadgeHelp">{{ badge.description }}</small>
+          <ng-template #defaultWinnerBadgeHelp><small>Optionally award one of the dedicated competition badges to first place after the competition ends.</small></ng-template>
+        </label>
         <label class="check-field"><input type="checkbox" [(ngModel)]="form.requireSequence" /><span><strong>Require quiz sequence</strong><small>Students complete the selected quizzes in the listed order.</small></span></label>
       </div>
 
@@ -98,6 +106,7 @@
           <span>{{ competition.quizCount }} quiz{{ competition.quizCount === 1 ? '' : 'zes' }}</span>
           <span>{{ competition.participantCount }} registered</span>
           <span *ngIf="competition.requiredLevel !== null">Level {{ competition.requiredLevel }}+</span>
+          <span *ngIf="competition.winnerBadge">Winner badge: {{ competition.winnerBadge.name }}</span>
         </div>
         <p class="teacher-line">Created by {{ competition.teacherName }}</p>
         <p class="date-line">{{ formatDate(competition.availableFrom) }} → {{ formatDate(competition.availableUntil) }}</p>
@@ -133,6 +142,7 @@
         <mat-card><span>Entry</span><strong>{{ competition.requiredLevel === null ? 'Any level' : 'Level ' + competition.requiredLevel + '+' }}</strong><small>{{ competition.maxParticipants === null ? 'No participant cap' : competition.maxParticipants + ' participant cap' }}</small></mat-card>
         <mat-card><span>Format</span><strong>{{ competition.quizCount }} quizzes</strong><small>{{ competition.requireSequence ? 'Fixed sequence' : 'Any order' }}</small></mat-card>
         <mat-card><span>Timing</span><strong>{{ competition.participantTimeLimitMinutes ? competition.participantTimeLimitMinutes + ' min' : 'Full window' }}</strong><small>Individual quiz timers still apply</small></mat-card>
+        <mat-card *ngIf="competition.winnerBadge"><span>Winner reward</span><strong>{{ competition.winnerBadge.name }}</strong><small>{{ competition.winnerBadge.description }}</small></mat-card>
       </section>
 
       <div class="registered-note" *ngIf="competition.registration && !competition.registration.startedAt">

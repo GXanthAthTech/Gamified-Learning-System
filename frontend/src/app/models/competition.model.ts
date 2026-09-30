@@ -1,6 +1,14 @@
 export type CompetitionStatus = 'scheduled' | 'live' | 'ended';
 export type CompetitionLeaderboardVisibility = 'live' | 'final';
 
+export interface CompetitionWinnerBadge {
+  id: number;
+  code: string;
+  name: string;
+  description: string;
+  badgeKey: string;
+}
+
 export interface CompetitionSummary {
   id: number;
   title: string;
@@ -15,6 +23,7 @@ export interface CompetitionSummary {
   participantTimeLimitMinutes: number | null;
   leaderboardVisibility: CompetitionLeaderboardVisibility;
   requireSequence: boolean;
+  winnerBadge: CompetitionWinnerBadge | null;
   quizCount: number;
   participantCount: number;
   possiblePoints: number;
@@ -83,6 +92,7 @@ export interface CompetitionCreatePayload {
   participantTimeLimitMinutes: number | null;
   leaderboardVisibility: CompetitionLeaderboardVisibility;
   requireSequence: boolean;
+  winnerAchievementId: number | null;
   lessonIds: number[];
 }
 

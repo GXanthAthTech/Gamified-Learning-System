@@ -9,6 +9,7 @@ import {
   CompetitionQuiz,
   CompetitionQuizResult,
   CompetitionSummary,
+  CompetitionWinnerBadge,
   TeacherCompetitionQuiz
 } from '../models/competition.model';
 
@@ -33,6 +34,12 @@ export class CompetitionService {
 
   getTeacherQuizzes(): Observable<{ quizzes: TeacherCompetitionQuiz[] }> {
     return this.http.get<{ quizzes: TeacherCompetitionQuiz[] }>(`${this.baseUrl}/teacher/quizzes`, {
+      headers: this.authHeaders()
+    });
+  }
+
+  getWinnerBadges(): Observable<{ badges: CompetitionWinnerBadge[] }> {
+    return this.http.get<{ badges: CompetitionWinnerBadge[] }>(`${this.baseUrl}/teacher/winner-badges`, {
       headers: this.authHeaders()
     });
   }

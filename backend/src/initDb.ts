@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { pool } from './db';
+import { syncAutomaticAchievements } from './achievementUtils';
 
 async function columnExists(columnName: string): Promise<boolean> {
   const result = await pool.query(
@@ -107,8 +108,13 @@ export async function initDb(): Promise<void> {
       name VARCHAR(120) NOT NULL,
       description TEXT NOT NULL,
       badge_key VARCHAR(120) NOT NULL UNIQUE,
+      category VARCHAR(40) NOT NULL DEFAULT 'general',
+      competition_selectable BOOLEAN NOT NULL DEFAULT FALSE,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
+
+    ALTER TABLE achievements ADD COLUMN IF NOT EXISTS category VARCHAR(40) NOT NULL DEFAULT 'general';
+    ALTER TABLE achievements ADD COLUMN IF NOT EXISTS competition_selectable BOOLEAN NOT NULL DEFAULT FALSE;
 
     CREATE TABLE IF NOT EXISTS user_achievements (
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -330,13 +336,52 @@ export async function initDb(): Promise<void> {
   `);
 
   await pool.query(`
-    INSERT INTO achievements (code, name, description, badge_key)
+    INSERT INTO achievements (code, name, description, badge_key, category, competition_selectable)
     VALUES
-      ('FIRST_LESSON', 'First Steps', 'Complete your first lesson.', 'first-steps'),
-      ('FIRST_PASS', 'Pass Mark', 'Pass a lesson for the first time.', 'pass-mark'),
-      ('STREAK_3', 'Three Day Streak', 'Complete a lesson on three consecutive days.', 'streak-3'),
-      ('LEVEL_5', 'Level Five', 'Reach level 5.', 'level-5')
-    ON CONFLICT (code) DO NOTHING;
+      ('FIRST_LESSON', 'First Steps', 'Complete your first lesson.', 'first-steps', 'learning', FALSE),
+      ('FIRST_PASS', 'Pass Mark', 'Pass a lesson for the first time.', 'pass-mark', 'learning', FALSE),
+
+      ('LEVEL_2', 'Rising Learner', 'Reach level 2.', 'level-2', 'level', FALSE),
+      ('LEVEL_5', 'Level Five', 'Reach level 5.', 'level-5', 'level', FALSE),
+      ('LEVEL_10', 'Double Digits', 'Reach level 10.', 'level-10', 'level', FALSE),
+      ('LEVEL_20', 'Advanced Learner', 'Reach level 20.', 'level-20', 'level', FALSE),
+      ('LEVEL_30', 'Learning Veteran', 'Reach level 30.', 'level-30', 'level', FALSE),
+
+      ('ACTIVE_1', 'Active Learner', 'Complete learning activity on your first active day.', 'active-1', 'active_days', FALSE),
+      ('ACTIVE_5', 'Five Active Days', 'Record learning activity on 5 different days.', 'active-5', 'active_days', FALSE),
+      ('ACTIVE_10', 'Ten Active Days', 'Record learning activity on 10 different days.', 'active-10', 'active_days', FALSE),
+      ('ACTIVE_30', 'Regular Learner', 'Record learning activity on 30 different days.', 'active-30', 'active_days', FALSE),
+      ('ACTIVE_100', 'Century of Learning', 'Record learning activity on 100 different days.', 'active-100', 'active_days', FALSE),
+
+      ('STREAK_3', 'Three Day Streak', 'Complete lessons on three consecutive days.', 'streak-3', 'streak', FALSE),
+      ('STREAK_7', 'Week in Motion', 'Build a 7-day learning streak.', 'streak-7', 'streak', FALSE),
+      ('STREAK_14', 'Fortnight Focus', 'Build a 14-day learning streak.', 'streak-14', 'streak', FALSE),
+      ('STREAK_30', 'Monthly Momentum', 'Build a 30-day learning streak.', 'streak-30', 'streak', FALSE),
+      ('STREAK_100', 'Unstoppable', 'Build a 100-day learning streak.', 'streak-100', 'streak', FALSE),
+
+      ('FRIENDS_1', 'Study Buddy', 'Make your first friend.', 'friends-1', 'friends', FALSE),
+      ('FRIENDS_3', 'Learning Circle', 'Have 3 accepted friends.', 'friends-3', 'friends', FALSE),
+      ('FRIENDS_5', 'Friendly Five', 'Have 5 accepted friends.', 'friends-5', 'friends', FALSE),
+      ('FRIENDS_10', 'Study Network', 'Have 10 accepted friends.', 'friends-10', 'friends', FALSE),
+      ('FRIENDS_25', 'Community Builder', 'Have 25 accepted friends.', 'friends-25', 'friends', FALSE),
+
+      ('COMP_WIN_1', 'First Competition Win', 'Finish first in a competition for the first time.', 'comp-win-1', 'competition_wins', FALSE),
+      ('COMP_WIN_3', 'Triple Champion', 'Win 3 competitions.', 'comp-win-3', 'competition_wins', FALSE),
+      ('COMP_WIN_5', 'Five-Time Winner', 'Win 5 competitions.', 'comp-win-5', 'competition_wins', FALSE),
+      ('COMP_WIN_10', 'Competition Specialist', 'Win 10 competitions.', 'comp-win-10', 'competition_wins', FALSE),
+      ('COMP_WIN_25', 'Competition Legend', 'Win 25 competitions.', 'comp-win-25', 'competition_wins', FALSE),
+
+      ('COMP_BADGE_CHAMPION', 'Competition Champion', 'A special badge awarded by a teacher to the winner of a selected competition.', 'competition-champion', 'competition_award', TRUE),
+      ('COMP_BADGE_QUIZ_MASTER', 'Quiz Master', 'A teacher-selected winner badge for outstanding quiz performance.', 'quiz-master', 'competition_award', TRUE),
+      ('COMP_BADGE_SPEED_SCHOLAR', 'Speed Scholar', 'A teacher-selected winner badge recognising fast and accurate competition performance.', 'speed-scholar', 'competition_award', TRUE),
+      ('COMP_BADGE_ACADEMIC_ACE', 'Academic Ace', 'A teacher-selected winner badge for exceptional competition achievement.', 'academic-ace', 'competition_award', TRUE),
+      ('COMP_BADGE_CHALLENGE_VICTOR', 'Challenge Victor', 'A teacher-selected winner badge for conquering a competition challenge.', 'challenge-victor', 'competition_award', TRUE)
+    ON CONFLICT (code) DO UPDATE SET
+      name = EXCLUDED.name,
+      description = EXCLUDED.description,
+      badge_key = EXCLUDED.badge_key,
+      category = EXCLUDED.category,
+      competition_selectable = EXCLUDED.competition_selectable;
   `);
 
   await pool.query(`
@@ -573,6 +618,7 @@ export async function initDb(): Promise<void> {
       participant_time_limit_minutes INTEGER CHECK (participant_time_limit_minutes IS NULL OR participant_time_limit_minutes > 0),
       leaderboard_visibility VARCHAR(20) NOT NULL DEFAULT 'live' CHECK (leaderboard_visibility IN ('live', 'final')),
       require_sequence BOOLEAN NOT NULL DEFAULT TRUE,
+      winner_achievement_id INTEGER REFERENCES achievements(id) ON DELETE SET NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
       CHECK (available_until > available_from),
@@ -634,6 +680,9 @@ export async function initDb(): Promise<void> {
       ON competition_registrations(user_id, competition_id);
     CREATE INDEX IF NOT EXISTS idx_competition_attempts_user
       ON competition_attempts(user_id, competition_quiz_id);
+
+    ALTER TABLE competitions
+      ADD COLUMN IF NOT EXISTS winner_achievement_id INTEGER REFERENCES achievements(id) ON DELETE SET NULL;
   `);
 
 
@@ -706,5 +755,16 @@ export async function initDb(): Promise<void> {
 
   if (missingHashes.rows[0].count === 0) {
     await pool.query(`ALTER TABLE users ALTER COLUMN password_hash SET NOT NULL;`);
+  }
+
+  // Backfill milestone achievements for existing accounts after all supporting tables exist.
+  // Individual activity routes also keep these badges up to date after deployment.
+  try {
+    const users = await pool.query(`SELECT id FROM users`);
+    for (const user of users.rows) {
+      await syncAutomaticAchievements(pool, Number(user.id));
+    }
+  } catch (error) {
+    console.error('Achievement backfill failed; continuing startup:', error);
   }
 }
