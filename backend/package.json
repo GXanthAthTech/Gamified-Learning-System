@@ -8,7 +8,9 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "user:set-level": "ts-node src/scripts/setUserLevel.ts",
-    "user:set-type": "ts-node src/scripts/setUserAccountType.ts"
+    "user:set-type": "ts-node src/scripts/setUserAccountType.ts",
+    "demo:seed-analytics": "node dist/scripts/seedStudentAnalyticsDemo.js",
+    "demo:clear-analytics": "node dist/scripts/seedStudentAnalyticsDemo.js --clear"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
