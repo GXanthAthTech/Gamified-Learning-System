@@ -320,7 +320,7 @@ router.post('/retry', async (req: AuthenticatedRequest, res: Response) => {
 
     await client.query(
       `UPDATE lesson_attempts
-       SET is_disregarded = TRUE, disregarded_reason = 'retry'
+       SET is_disregarded = TRUE, disregarded_reason = 'retry', disregarded_at = CURRENT_TIMESTAMP
        WHERE id = $1`,
       [attemptId]
     );

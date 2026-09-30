@@ -142,6 +142,16 @@ export class PublicProfileComponent implements OnInit {
     return Math.max(4, Math.min(100, value));
   }
 
+  gamificationMax(metric: 'gamificationQuests' | 'gamificationPowerups' | 'gamificationCompetitions' | 'gamificationAchievements' | 'gamificationSocial' | 'gamificationDifficulty' | 'gamificationStreak'): number {
+    const values = this.analytics?.buckets.map((bucket) => Number(bucket[metric] || 0)) || [];
+    return Math.max(1, ...values);
+  }
+
+  engagementOpacity(value: number, metric: 'gamificationQuests' | 'gamificationPowerups' | 'gamificationCompetitions' | 'gamificationAchievements' | 'gamificationSocial' | 'gamificationDifficulty' | 'gamificationStreak'): number {
+    if (!value) return 0.1;
+    return Math.max(0.35, Math.min(1, value / this.gamificationMax(metric)));
+  }
+
   showBucketLabel(index: number, total: number): boolean {
     if (total <= 10) return true;
     return index === 0 || index === total - 1 || index % 5 === 0;

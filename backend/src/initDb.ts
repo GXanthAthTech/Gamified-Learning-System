@@ -84,6 +84,7 @@ export async function initDb(): Promise<void> {
       duration_seconds INTEGER,
       is_disregarded BOOLEAN NOT NULL DEFAULT FALSE,
       disregarded_reason VARCHAR(20),
+      disregarded_at TIMESTAMP,
       experience_awarded NUMERIC(10,2) NOT NULL DEFAULT 0,
       xp_multiplier NUMERIC(3,2) NOT NULL DEFAULT 1
     );
@@ -403,6 +404,7 @@ export async function initDb(): Promise<void> {
     ALTER TABLE lesson_attempts ADD COLUMN IF NOT EXISTS duration_seconds INTEGER;
     ALTER TABLE lesson_attempts ADD COLUMN IF NOT EXISTS is_disregarded BOOLEAN NOT NULL DEFAULT FALSE;
     ALTER TABLE lesson_attempts ADD COLUMN IF NOT EXISTS disregarded_reason VARCHAR(20);
+    ALTER TABLE lesson_attempts ADD COLUMN IF NOT EXISTS disregarded_at TIMESTAMP;
     ALTER TABLE lesson_attempts ADD COLUMN IF NOT EXISTS experience_awarded NUMERIC(10,2) NOT NULL DEFAULT 0;
     ALTER TABLE lesson_attempts ADD COLUMN IF NOT EXISTS xp_multiplier NUMERIC(3,2) NOT NULL DEFAULT 1;
 

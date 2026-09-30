@@ -33,6 +33,13 @@ type AnalyticsBucket = {
   lessonsEnrolled: number;
   competitionEntries: number;
   competitionQuizzes: number;
+  gamificationQuests: number;
+  gamificationPowerups: number;
+  gamificationCompetitions: number;
+  gamificationAchievements: number;
+  gamificationSocial: number;
+  gamificationDifficulty: number;
+  gamificationStreak: number;
   averageScore: number | null;
   studyMinutes: number;
   _scoreTotal: number;
@@ -70,6 +77,13 @@ function buildAnalyticsBuckets(range: { key: AnalyticsRangeKey; bucketCount: num
       lessonsEnrolled: 0,
       competitionEntries: 0,
       competitionQuizzes: 0,
+      gamificationQuests: 0,
+      gamificationPowerups: 0,
+      gamificationCompetitions: 0,
+      gamificationAchievements: 0,
+      gamificationSocial: 0,
+      gamificationDifficulty: 0,
+      gamificationStreak: 0,
       averageScore: null,
       studyMinutes: 0,
       _scoreTotal: 0,
@@ -439,6 +453,10 @@ router.get('/students/:friendCode/analytics', async (req: AuthenticatedRequest, 
       difficultyEventsResult,
       competitionRegistrationsResult,
       competitionAttemptsResult,
+      questEngagementResult,
+      powerupEngagementResult,
+      achievementEngagementResult,
+      socialEngagementResult,
       currentEnrollmentResult,
       allTimeResult
     ] = await Promise.all([
@@ -514,6 +532,40 @@ router.get('/students/:friendCode/analytics', async (req: AuthenticatedRequest, 
         [studentId, start]
       ),
       pool.query(
+        `SELECT claimed_at AS event_at
+         FROM user_quest_claims
+         WHERE user_id = $1 AND claimed_at >= $2
+         ORDER BY claimed_at`,
+        [studentId, start]
+      ),
+      pool.query(
+        `SELECT COALESCE(disregarded_at, completed_at) AS event_at,
+                ((CASE WHEN disregarded_reason IN ('shield', 'retry') THEN 1 ELSE 0 END) +
+                 (CASE WHEN xp_multiplier > 1 THEN 1 ELSE 0 END))::int AS engagement_count
+         FROM lesson_attempts
+         WHERE user_id = $1
+           AND COALESCE(disregarded_at, completed_at) >= $2
+           AND (disregarded_reason IN ('shield', 'retry') OR xp_multiplier > 1)
+         ORDER BY COALESCE(disregarded_at, completed_at)`,
+        [studentId, start]
+      ),
+      pool.query(
+        `SELECT awarded_at AS event_at
+         FROM user_achievements
+         WHERE user_id = $1 AND awarded_at >= $2
+         ORDER BY awarded_at`,
+        [studentId, start]
+      ),
+      pool.query(
+        `SELECT updated_at AS event_at
+         FROM friend_relationships
+         WHERE status = 'accepted'
+           AND (requester_user_id = $1 OR addressee_user_id = $1)
+           AND updated_at >= $2
+         ORDER BY updated_at`,
+        [studentId, start]
+      ),
+      pool.query(
         `SELECT COUNT(DISTINCT lesson_id)::int AS enrolled_lessons
          FROM (
            SELECT sla.lesson_id
@@ -572,6 +624,7 @@ router.get('/students/:friendCode/analytics', async (req: AuthenticatedRequest, 
         buckets[index]._scoreTotal += percentage;
         buckets[index]._scoreCount += 1;
         buckets[index].studyMinutes += Number(attempt.duration_seconds || 0) / 60;
+        buckets[index].gamificationStreak = 1;
       }
     }
 
@@ -586,11 +639,17 @@ router.get('/students/:friendCode/analytics', async (req: AuthenticatedRequest, 
     }
     for (const event of difficultyEventsResult.rows) {
       const index = bucketForTimestamp(event.event_at, start, range);
-      if (index !== null) buckets[index].lessonsEnrolled += Number(event.lesson_count || 0);
+      if (index !== null) {
+        buckets[index].lessonsEnrolled += Number(event.lesson_count || 0);
+        buckets[index].gamificationDifficulty += 1;
+      }
     }
     for (const event of competitionRegistrationsResult.rows) {
       const index = bucketForTimestamp(event.joined_at, start, range);
-      if (index !== null) buckets[index].competitionEntries += 1;
+      if (index !== null) {
+        buckets[index].competitionEntries += 1;
+        buckets[index].gamificationCompetitions += 1;
+      }
     }
     for (const event of competitionAttempts) {
       recordedSeconds += Number(event.duration_seconds || 0);
@@ -598,8 +657,25 @@ router.get('/students/:friendCode/analytics', async (req: AuthenticatedRequest, 
       const index = bucketForTimestamp(event.completed_at, start, range);
       if (index !== null) {
         buckets[index].competitionQuizzes += 1;
+        buckets[index].gamificationCompetitions += 1;
         buckets[index].studyMinutes += Number(event.duration_seconds || 0) / 60;
       }
+    }
+    for (const event of questEngagementResult.rows) {
+      const index = bucketForTimestamp(event.event_at, start, range);
+      if (index !== null) buckets[index].gamificationQuests += 1;
+    }
+    for (const event of powerupEngagementResult.rows) {
+      const index = bucketForTimestamp(event.event_at, start, range);
+      if (index !== null) buckets[index].gamificationPowerups += Math.max(1, Number(event.engagement_count || 1));
+    }
+    for (const event of achievementEngagementResult.rows) {
+      const index = bucketForTimestamp(event.event_at, start, range);
+      if (index !== null) buckets[index].gamificationAchievements += 1;
+    }
+    for (const event of socialEngagementResult.rows) {
+      const index = bucketForTimestamp(event.event_at, start, range);
+      if (index !== null) buckets[index].gamificationSocial += 1;
     }
     for (const event of xpEventsResult.rows) {
       const index = bucketForTimestamp(event.event_at, start, range);
@@ -621,6 +697,20 @@ router.get('/students/:friendCode/analytics', async (req: AuthenticatedRequest, 
       ? 0
       : Number(student.current_streak || 0);
     const allTime = allTimeResult.rows[0] || {};
+    const gamificationKeys = [
+      'gamificationQuests',
+      'gamificationPowerups',
+      'gamificationCompetitions',
+      'gamificationAchievements',
+      'gamificationSocial',
+      'gamificationDifficulty',
+      'gamificationStreak'
+    ] as const;
+    const gamificationEngagements = buckets.reduce(
+      (total, bucket) => total + gamificationKeys.reduce((bucketTotal, key) => bucketTotal + Number(bucket[key] || 0), 0),
+      0
+    );
+    const gamificationElementsUsed = gamificationKeys.filter((key) => buckets.some((bucket) => Number(bucket[key] || 0) > 0)).length;
 
     return res.json({
       analytics: {
@@ -653,7 +743,9 @@ router.get('/students/:friendCode/analytics', async (req: AuthenticatedRequest, 
           competitionsParticipated: Number(allTime.competitions_participated || 0),
           competitionsCompleted: Number(allTime.competitions_completed || 0),
           competitionsJoinedInRange: competitionRegistrationsResult.rows.length,
-          competitionQuizzesInRange: competitionAttempts.length
+          competitionQuizzesInRange: competitionAttempts.length,
+          gamificationEngagements,
+          gamificationElementsUsed
         },
         buckets: buckets.map(({ _scoreTotal, _scoreCount, ...bucket }) => bucket)
       }

@@ -156,10 +156,91 @@
               </div>
             </div>
           </article>
+
+
+          <article class="chart-card gamification-card">
+            <div class="chart-heading gamification-heading">
+              <div>
+                <h2>Gamification engagement</h2>
+                <p>Shows which learning-game features the student actively used in each period. Darker cells mean more interactions.</p>
+              </div>
+              <div class="gamification-summary">
+                <span><strong>{{ analyticsData.summary.gamificationEngagements }}</strong> interactions</span>
+                <span><strong>{{ analyticsData.summary.gamificationElementsUsed }}</strong>/7 elements used</span>
+              </div>
+            </div>
+            <div class="heatmap-scroll">
+              <div class="engagement-heatmap">
+                <div class="heatmap-row">
+                  <div class="heatmap-name"><i class="heatmap-key quests"></i>Quests</div>
+                  <div class="heatmap-cells">
+                    <span *ngFor="let bucket of analyticsData.buckets" class="heatmap-cell quests"
+                      [style.opacity]="engagementOpacity(bucket.gamificationQuests, 'gamificationQuests')"
+                      [title]="bucket.label + ': ' + bucket.gamificationQuests + ' quest claims'">{{ bucket.gamificationQuests || '' }}</span>
+                  </div>
+                </div>
+                <div class="heatmap-row">
+                  <div class="heatmap-name"><i class="heatmap-key powerups"></i>Power-ups</div>
+                  <div class="heatmap-cells">
+                    <span *ngFor="let bucket of analyticsData.buckets" class="heatmap-cell powerups"
+                      [style.opacity]="engagementOpacity(bucket.gamificationPowerups, 'gamificationPowerups')"
+                      [title]="bucket.label + ': ' + bucket.gamificationPowerups + ' power-up effects'">{{ bucket.gamificationPowerups || '' }}</span>
+                  </div>
+                </div>
+                <div class="heatmap-row">
+                  <div class="heatmap-name"><i class="heatmap-key competitions"></i>Competitions</div>
+                  <div class="heatmap-cells">
+                    <span *ngFor="let bucket of analyticsData.buckets" class="heatmap-cell competitions"
+                      [style.opacity]="engagementOpacity(bucket.gamificationCompetitions, 'gamificationCompetitions')"
+                      [title]="bucket.label + ': ' + bucket.gamificationCompetitions + ' competition interactions'">{{ bucket.gamificationCompetitions || '' }}</span>
+                  </div>
+                </div>
+                <div class="heatmap-row">
+                  <div class="heatmap-name"><i class="heatmap-key achievements"></i>Achievements</div>
+                  <div class="heatmap-cells">
+                    <span *ngFor="let bucket of analyticsData.buckets" class="heatmap-cell achievements"
+                      [style.opacity]="engagementOpacity(bucket.gamificationAchievements, 'gamificationAchievements')"
+                      [title]="bucket.label + ': ' + bucket.gamificationAchievements + ' achievements earned'">{{ bucket.gamificationAchievements || '' }}</span>
+                  </div>
+                </div>
+                <div class="heatmap-row">
+                  <div class="heatmap-name"><i class="heatmap-key social"></i>Friends</div>
+                  <div class="heatmap-cells">
+                    <span *ngFor="let bucket of analyticsData.buckets" class="heatmap-cell social"
+                      [style.opacity]="engagementOpacity(bucket.gamificationSocial, 'gamificationSocial')"
+                      [title]="bucket.label + ': ' + bucket.gamificationSocial + ' friendships formed'">{{ bucket.gamificationSocial || '' }}</span>
+                  </div>
+                </div>
+                <div class="heatmap-row">
+                  <div class="heatmap-name"><i class="heatmap-key difficulty"></i>Difficulty tracks</div>
+                  <div class="heatmap-cells">
+                    <span *ngFor="let bucket of analyticsData.buckets" class="heatmap-cell difficulty"
+                      [style.opacity]="engagementOpacity(bucket.gamificationDifficulty, 'gamificationDifficulty')"
+                      [title]="bucket.label + ': ' + bucket.gamificationDifficulty + ' tracks enrolled'">{{ bucket.gamificationDifficulty || '' }}</span>
+                  </div>
+                </div>
+                <div class="heatmap-row">
+                  <div class="heatmap-name"><i class="heatmap-key streak"></i>Streak activity</div>
+                  <div class="heatmap-cells">
+                    <span *ngFor="let bucket of analyticsData.buckets" class="heatmap-cell streak"
+                      [style.opacity]="engagementOpacity(bucket.gamificationStreak, 'gamificationStreak')"
+                      [title]="bucket.label + ': ' + (bucket.gamificationStreak ? 'streak-supporting lesson activity' : 'no streak activity')">{{ bucket.gamificationStreak ? '•' : '' }}</span>
+                  </div>
+                </div>
+                <div class="heatmap-row heatmap-label-row">
+                  <div class="heatmap-name"></div>
+                  <div class="heatmap-cells">
+                    <span *ngFor="let bucket of analyticsData.buckets; let i = index" class="heatmap-date">{{ showBucketLabel(i, analyticsData.buckets.length) ? bucket.label : '' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="gamification-definition">Power-up engagement records Shield/Retry effects and XP-multiplied lesson attempts. Streak activity marks periods with counted lesson work. Friend engagement records newly accepted friendships.</p>
+          </article>
         </div>
 
         <footer class="analytics-note">
-          <strong>Interpretation note:</strong> activity counts show participation, while score, first-attempt pass rate and improvement are intended to give a clearer view of learning quality. Disregarded Retry/Shield attempts are excluded from analytics.
+          <strong>Interpretation note:</strong> activity counts show participation, while score, first-attempt pass rate and improvement are intended to give a clearer view of learning quality. Disregarded Retry/Shield attempts are excluded from performance metrics, but the gamification heatmap still counts them when they represent power-up use.
         </footer>
       </ng-container>
     </section>

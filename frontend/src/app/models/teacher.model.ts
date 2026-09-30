@@ -81,6 +81,13 @@ export interface StudentAnalyticsBucket {
   lessonsEnrolled: number;
   competitionEntries: number;
   competitionQuizzes: number;
+  gamificationQuests: number;
+  gamificationPowerups: number;
+  gamificationCompetitions: number;
+  gamificationAchievements: number;
+  gamificationSocial: number;
+  gamificationDifficulty: number;
+  gamificationStreak: number;
   averageScore: number | null;
   studyMinutes: number;
 }
@@ -104,6 +111,8 @@ export interface StudentAnalyticsSummary {
   competitionsCompleted: number;
   competitionsJoinedInRange: number;
   competitionQuizzesInRange: number;
+  gamificationEngagements: number;
+  gamificationElementsUsed: number;
 }
 
 export interface StudentAnalyticsData {
