@@ -7,7 +7,7 @@ import { DEFAULT_USER_SETTINGS, ThemePreference, UserSettings } from '../models/
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${String(environment.apiUrl || '').replace(/\/+$/, '')}/api/profile/me/settings`;
+  private readonly baseUrl = `${String(environment.apiUrl || '').replace(/\/+$/, '')}/api/profiles/me/settings`;
   private loading = false;
 
   readonly settings = signal<UserSettings>({ ...DEFAULT_USER_SETTINGS });
