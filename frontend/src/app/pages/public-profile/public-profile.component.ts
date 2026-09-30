@@ -50,9 +50,9 @@ export class PublicProfileComponent implements OnInit {
     this.isUpdatingFriend = true;
     this.friendMessage = '';
     this.profileService.sendFriendRequest(this.profile.friendCode).subscribe({
-      next: ({ message }) => {
+      next: ({ message, friendshipStatus }) => {
         this.friendMessage = message;
-        this.friendshipStatus = 'outgoing';
+        this.friendshipStatus = friendshipStatus || 'outgoing';
         this.isUpdatingFriend = false;
         this.cdr.markForCheck();
       },

@@ -2,3 +2,143 @@
 
 html, body { height: 100%; }
 body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
+
+/* User settings ----------------------------------------------------------- */
+.settings-panel { display: grid; gap: 22px; }
+.settings-intro { margin: -10px 0 0; color: #64748b; line-height: 1.55; }
+.settings-saving { color: #64748b; font-size: .84rem; font-weight: 700; }
+.settings-group { display: grid; gap: 14px; padding: 20px; border: 1px solid #e4e9f2; border-radius: 14px; background: #fbfcfe; }
+.settings-copy h3 { margin: 0 0 5px; }
+.settings-copy p { margin: 0; color: #64748b; line-height: 1.5; }
+.settings-choice-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.settings-choice { min-width: 120px; padding: 11px 16px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #334155; font: inherit; font-weight: 800; cursor: pointer; }
+.settings-choice.active { border-color: #0f6cbd; background: #eaf2ff; color: #0f5db8; box-shadow: inset 0 0 0 1px #0f6cbd; }
+.settings-choice:disabled, .friend-request-option:disabled { opacity: .65; cursor: wait; }
+.settings-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 22px; padding: 14px 0; border-top: 1px solid #e9edf3; cursor: pointer; }
+.settings-toggle-row span { display: grid; gap: 4px; }
+.settings-toggle-row small { color: #64748b; line-height: 1.45; }
+.settings-toggle-row input { width: 22px; height: 22px; flex: 0 0 auto; accent-color: #0f6cbd; }
+.friend-request-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.friend-request-option { display: grid; gap: 6px; min-width: 0; padding: 15px; border: 1px solid #d8e0ea; border-radius: 12px; background: #fff; color: #334155; text-align: left; font: inherit; cursor: pointer; }
+.friend-request-option span { color: #64748b; font-size: .84rem; line-height: 1.45; }
+.friend-request-option.active { border-color: #0f6cbd; background: #eef6ff; box-shadow: inset 0 0 0 1px #0f6cbd; }
+@media (max-width: 760px) { .friend-request-options { grid-template-columns: 1fr; } .settings-toggle-row { align-items: flex-start; } }
+
+/* Dark theme ------------------------------------------------------------- */
+html.dark-theme body { background: #0b1120; color: #e5e7eb; }
+html.dark-theme .profile-page,
+html.dark-theme .public-profile-page,
+html.dark-theme .dashboard-page,
+html.dark-theme .lesson-page,
+html.dark-theme .quest-page,
+html.dark-theme .lessons-page,
+html.dark-theme .page-container { background: #0b1120 !important; color: #e5e7eb !important; }
+html.dark-theme .competitions-page,
+html.dark-theme .competition-quiz-page,
+html.dark-theme .messages-page,
+html.dark-theme .daily-page,
+html.dark-theme .teacher-page,
+html.dark-theme .registry-page { color: #e5e7eb !important; }
+
+html.dark-theme .profile-sidebar,
+html.dark-theme .content-card,
+html.dark-theme .profile-card,
+html.dark-theme .leaderboard-card,
+html.dark-theme .leaderboard-panel,
+html.dark-theme .board,
+html.dark-theme .filters,
+html.dark-theme .contacts-panel,
+html.dark-theme .conversation-panel,
+html.dark-theme .composer,
+html.dark-theme .quiz-shell,
+html.dark-theme .result-card,
+html.dark-theme .timer,
+html.dark-theme .chart-card,
+html.dark-theme .settings-group,
+html.dark-theme .powerup-card,
+html.dark-theme .friend-row,
+html.dark-theme .retry-row,
+html.dark-theme .badge-list article,
+html.dark-theme .metric-buttons button,
+html.dark-theme .friend-request-option,
+html.dark-theme .settings-choice,
+html.dark-theme .field input,
+html.dark-theme .field textarea,
+html.dark-theme .field select,
+html.dark-theme .contact-search,
+html.dark-theme .composer textarea,
+html.dark-theme .broadcast-composer textarea,
+html.dark-theme .broadcast-composer input,
+html.dark-theme .friend-search input,
+html.dark-theme .option,
+html.dark-theme .option-button,
+html.dark-theme .mat-mdc-card { background: #111827 !important; color: #e5e7eb !important; border-color: #2a3547 !important; }
+
+html.dark-theme .conversation-body,
+html.dark-theme .stat-grid div,
+html.dark-theme .friend-search,
+html.dark-theme .friend-tabs,
+html.dark-theme .active-effects > div,
+html.dark-theme .registered-note,
+html.dark-theme .competition-meta span,
+html.dark-theme .chip-row span,
+html.dark-theme .series-index,
+html.dark-theme .reset-label,
+html.dark-theme .analytics-note { background: #172033 !important; color: #d7deea !important; border-color: #303c4f !important; }
+
+html.dark-theme .friend-tabs button.active,
+html.dark-theme .contact-row,
+html.dark-theme .bubble,
+html.dark-theme .notification-card,
+html.dark-theme .broadcast-card { background: #111827 !important; color: #e5e7eb !important; border-color: #2a3547 !important; }
+html.dark-theme .contact-row:hover,
+html.dark-theme .contact-row.active,
+html.dark-theme .rank-row:hover,
+html.dark-theme .rank-row.me,
+html.dark-theme .leaderboard-row.current-user,
+html.dark-theme .quiz-choice.selected,
+html.dark-theme .option.selected,
+html.dark-theme .settings-choice.active,
+html.dark-theme .friend-request-option.active { background: #172b46 !important; }
+html.dark-theme .bubble-row.mine .bubble { background: #173052 !important; border-color: #31557e !important; }
+
+html.dark-theme .profile-hero p,
+html.dark-theme .eyebrow,
+html.dark-theme .page-description,
+html.dark-theme .section-heading p,
+html.dark-theme .inventory-intro,
+html.dark-theme .powerup-card > p,
+html.dark-theme .powerup-hint,
+html.dark-theme .retry-row span,
+html.dark-theme .friend-main span,
+html.dark-theme .settings-intro,
+html.dark-theme .settings-copy p,
+html.dark-theme .settings-toggle-row small,
+html.dark-theme .friend-request-option span,
+html.dark-theme .description,
+html.dark-theme .teacher-line,
+html.dark-theme .date-line,
+html.dark-theme .quiz-hero p,
+html.dark-theme .result-card p,
+html.dark-theme .notification-card p,
+html.dark-theme .broadcast-card p,
+html.dark-theme .contact-preview,
+html.dark-theme .empty-state,
+html.dark-theme .loading-state { color: #9aa8bb !important; }
+
+html.dark-theme .profile-sidebar,
+html.dark-theme .tabs,
+html.dark-theme .friend-row,
+html.dark-theme .retry-section,
+html.dark-theme .retry-row,
+html.dark-theme .badge-list article,
+html.dark-theme .board-heading,
+html.dark-theme .rank-row,
+html.dark-theme .leaderboard-row,
+html.dark-theme .conversation-header,
+html.dark-theme .composer,
+html.dark-theme .settings-toggle-row { border-color: #2a3547 !important; }
+
+html.dark-theme input,
+html.dark-theme textarea,
+html.dark-theme select { color-scheme: dark; }

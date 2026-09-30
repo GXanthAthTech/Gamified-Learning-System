@@ -9,6 +9,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { AuthDialogComponent } from './components/auth-dialog/auth-dialog.component';
 import { AuthService } from './services/auth.service';
 import { MessageService } from './services/message.service';
+import { SettingsService } from './services/settings.service';
 
 @Component({
   selector: 'app-root',
@@ -31,6 +32,7 @@ export class App {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly messageService = inject(MessageService);
+  private readonly settingsService = inject(SettingsService);
 
   readonly messageUnreadCount = this.messageService.unreadCount;
 
@@ -38,8 +40,10 @@ export class App {
     effect(() => {
       if (this.authService.currentUser()) {
         this.messageService.startUnreadPolling();
+        this.settingsService.loadSettings();
       } else {
         this.messageService.stopUnreadPolling();
+        this.settingsService.resetForLogout();
       }
     });
   }

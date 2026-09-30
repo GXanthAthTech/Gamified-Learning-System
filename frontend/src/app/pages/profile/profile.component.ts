@@ -8,8 +8,10 @@ import { AuthService } from '../../services/auth.service';
 import { ProfileService } from '../../services/profile.service';
 import { PowerUpInventory, PowerUpType, RetryEligibleAttempt } from '../../models/powerup.model';
 import { PowerupService } from '../../services/powerup.service';
+import { SettingsService } from '../../services/settings.service';
+import { FriendRequestMode, ThemePreference, UserSettings } from '../../models/user-settings.model';
 
-type ProfileTab = 'public' | 'account' | 'inventory' | 'lessons' | 'classes' | 'friends';
+type ProfileTab = 'public' | 'account' | 'inventory' | 'lessons' | 'classes' | 'friends' | 'settings';
 type FriendsTab = 'friends' | 'requests';
 interface LessonItem { id: number; title: string; status: string; }
 interface ClassItem { id: number; name: string; role: string; }
@@ -26,6 +28,7 @@ export class ProfileComponent implements OnInit {
   readonly profileService = inject(ProfileService);
   private readonly router = inject(Router);
   private readonly powerupService = inject(PowerupService);
+  readonly settingsService = inject(SettingsService);
   private readonly cdr = inject(ChangeDetectorRef);
 
   readonly user = this.authService.getStoredUser();
@@ -40,6 +43,9 @@ export class ProfileComponent implements OnInit {
   readonly inventoryLoading = signal(false);
   readonly inventoryMessage = signal('');
   readonly powerupAction = signal('');
+  readonly userSettings = this.settingsService.settings;
+  readonly settingsSaving = signal(false);
+  readonly settingsMessage = signal('');
   friendSearch = '';
   profileMessage = '';
   friendsMessage = '';
@@ -57,6 +63,7 @@ export class ProfileComponent implements OnInit {
     this.activeTab = tab;
     if (tab === 'friends') this.loadFriends();
     if (tab === 'inventory') this.loadPowerups();
+    if (tab === 'settings' && !this.settingsService.loaded()) this.settingsService.loadSettings();
   }
 
   setFriendsTab(tab: FriendsTab): void {
@@ -202,6 +209,26 @@ export class ProfileComponent implements OnInit {
     });
   }
 
+  setTheme(theme: ThemePreference): void {
+    if (this.userSettings().theme === theme || this.settingsSaving()) return;
+    this.saveSettings({ theme });
+  }
+
+  setCompetitionNotificationsMuted(muted: boolean): void {
+    if (this.userSettings().muteCompetitionNotifications === muted || this.settingsSaving()) return;
+    this.saveSettings({ muteCompetitionNotifications: muted });
+  }
+
+  setTeacherNotificationsMuted(muted: boolean): void {
+    if (this.userSettings().muteTeacherNotifications === muted || this.settingsSaving()) return;
+    this.saveSettings({ muteTeacherNotifications: muted });
+  }
+
+  setFriendRequestMode(mode: FriendRequestMode): void {
+    if (this.userSettings().friendRequestMode === mode || this.settingsSaving()) return;
+    this.saveSettings({ friendRequestMode: mode });
+  }
+
   leaveClass(classId: number): void { this.classes = this.classes.filter((item) => item.id !== classId); }
 
   deleteAccount(): void {
@@ -211,6 +238,21 @@ export class ProfileComponent implements OnInit {
     this.authService.deleteAccount().subscribe({
       next: () => { this.authService.logout(); this.router.navigate(['/']); },
       error: (error) => { this.isDeletingAccount = false; this.accountMessage = error.error?.message || 'Account deletion failed. Please try again.'; }
+    });
+  }
+
+  private saveSettings(patch: Partial<UserSettings>): void {
+    this.settingsSaving.set(true);
+    this.settingsMessage.set('');
+    this.settingsService.updateSettings(patch).subscribe({
+      next: ({ message }) => {
+        this.settingsMessage.set(message);
+        this.settingsSaving.set(false);
+      },
+      error: (error) => {
+        this.settingsMessage.set(error.error?.message || 'Settings could not be saved.');
+        this.settingsSaving.set(false);
+      }
     });
   }
 

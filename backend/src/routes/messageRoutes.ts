@@ -334,9 +334,11 @@ router.post('/broadcasts', async (req: AuthenticatedRequest, res: Response) => {
 
     const recipients = await client.query(
       `INSERT INTO broadcast_notification_recipients (notification_id, student_user_id)
-       SELECT $1, id
-       FROM users
-       WHERE account_type = 'student'
+       SELECT $1, u.id
+       FROM users u
+       LEFT JOIN user_preferences p ON p.user_id = u.id
+       WHERE u.account_type = 'student'
+         AND COALESCE(p.mute_teacher_notifications, FALSE) = FALSE
        ON CONFLICT (notification_id, student_user_id) DO NOTHING
        RETURNING student_user_id`,
       [notificationId]

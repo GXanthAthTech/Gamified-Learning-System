@@ -520,10 +520,12 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
 
     const recipientResult = await client.query(
       `INSERT INTO broadcast_notification_recipients (notification_id, student_user_id)
-       SELECT $1, id
-       FROM users
-       WHERE account_type = 'student'
-         AND ($2::numeric IS NULL OR COALESCE(experience_points, 0) >= $2::numeric)
+       SELECT $1, u.id
+       FROM users u
+       LEFT JOIN user_preferences p ON p.user_id = u.id
+       WHERE u.account_type = 'student'
+         AND ($2::numeric IS NULL OR COALESCE(u.experience_points, 0) >= $2::numeric)
+         AND COALESCE(p.mute_competition_notifications, FALSE) = FALSE
        ON CONFLICT (notification_id, student_user_id) DO NOTHING
        RETURNING student_user_id`,
       [notificationId, requiredExperience]

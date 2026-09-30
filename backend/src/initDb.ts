@@ -154,6 +154,21 @@ export async function initDb(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_friend_relationships_status
       ON friend_relationships(status);
 
+    CREATE TABLE IF NOT EXISTS user_preferences (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      theme VARCHAR(10) NOT NULL DEFAULT 'light' CHECK (theme IN ('light', 'dark')),
+      mute_competition_notifications BOOLEAN NOT NULL DEFAULT FALSE,
+      mute_teacher_notifications BOOLEAN NOT NULL DEFAULT FALSE,
+      friend_request_mode VARCHAR(20) NOT NULL DEFAULT 'ask' CHECK (friend_request_mode IN ('ask', 'auto_accept', 'auto_block')),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+  `);
+
+  await pool.query(`
+    INSERT INTO user_preferences (user_id)
+    SELECT id FROM users
+    ON CONFLICT (user_id) DO NOTHING;
   `);
 
   await pool.query(`

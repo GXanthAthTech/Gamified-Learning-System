@@ -84,6 +84,82 @@ function mapFriend(row: any) {
 
 router.use(authenticate);
 
+type FriendRequestMode = 'ask' | 'auto_accept' | 'auto_block';
+type ThemePreference = 'light' | 'dark';
+
+function mapPreferences(row: any) {
+  return {
+    theme: (row?.theme === 'dark' ? 'dark' : 'light') as ThemePreference,
+    muteCompetitionNotifications: Boolean(row?.mute_competition_notifications),
+    muteTeacherNotifications: Boolean(row?.mute_teacher_notifications),
+    friendRequestMode: (['ask', 'auto_accept', 'auto_block'].includes(row?.friend_request_mode)
+      ? row.friend_request_mode
+      : 'ask') as FriendRequestMode
+  };
+}
+
+async function loadPreferences(userId: number) {
+  await pool.query(
+    `INSERT INTO user_preferences (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING`,
+    [userId]
+  );
+  const result = await pool.query(
+    `SELECT theme, mute_competition_notifications, mute_teacher_notifications, friend_request_mode
+     FROM user_preferences
+     WHERE user_id = $1`,
+    [userId]
+  );
+  return mapPreferences(result.rows[0]);
+}
+
+router.get('/me/settings', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const settings = await loadPreferences(req.user!.id);
+    return res.json({ settings });
+  } catch (error) {
+    console.error('Settings load error:', error);
+    return res.status(500).json({ message: 'Settings could not be loaded.' });
+  }
+});
+
+router.patch('/me/settings', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const current = await loadPreferences(userId);
+    const theme = req.body?.theme ?? current.theme;
+    const muteCompetitionNotifications = req.body?.muteCompetitionNotifications ?? current.muteCompetitionNotifications;
+    const muteTeacherNotifications = req.body?.muteTeacherNotifications ?? current.muteTeacherNotifications;
+    const friendRequestMode = req.body?.friendRequestMode ?? current.friendRequestMode;
+
+    if (!['light', 'dark'].includes(theme)) {
+      return res.status(400).json({ message: 'Theme must be light or dark.' });
+    }
+    if (typeof muteCompetitionNotifications !== 'boolean' || typeof muteTeacherNotifications !== 'boolean') {
+      return res.status(400).json({ message: 'Notification preferences must be true or false.' });
+    }
+    if (!['ask', 'auto_accept', 'auto_block'].includes(friendRequestMode)) {
+      return res.status(400).json({ message: 'Please select a valid friend request preference.' });
+    }
+
+    const result = await pool.query(
+      `UPDATE user_preferences
+       SET theme = $1,
+           mute_competition_notifications = $2,
+           mute_teacher_notifications = $3,
+           friend_request_mode = $4,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE user_id = $5
+       RETURNING theme, mute_competition_notifications, mute_teacher_notifications, friend_request_mode`,
+      [theme, muteCompetitionNotifications, muteTeacherNotifications, friendRequestMode, userId]
+    );
+
+    return res.json({ message: 'Settings saved.', settings: mapPreferences(result.rows[0]) });
+  } catch (error) {
+    console.error('Settings update error:', error);
+    return res.status(500).json({ message: 'Settings could not be updated.' });
+  }
+});
+
 router.get('/me', async (req: AuthenticatedRequest, res: Response) => {
   try {
     await syncAutomaticAchievements(pool, req.user!.id);
@@ -177,7 +253,14 @@ router.post('/me/friend-requests', async (req: AuthenticatedRequest, res: Respon
     }
 
     console.info(`[FriendRequest:${requestId}] looking up target`, { friendCode });
-    const target = await pool.query('SELECT id, display_name FROM users WHERE friend_code = $1 LIMIT 1', [friendCode]);
+    const target = await pool.query(
+      `SELECT u.id, u.display_name, COALESCE(p.friend_request_mode, 'ask') AS friend_request_mode
+       FROM users u
+       LEFT JOIN user_preferences p ON p.user_id = u.id
+       WHERE u.friend_code = $1
+       LIMIT 1`,
+      [friendCode]
+    );
     console.info(`[FriendRequest:${requestId}] target lookup complete`, { rows: target.rows.length, elapsedMs: Date.now() - startedAt });
 
     if (!target.rows.length) return res.status(404).json({ message: 'No user was found with that friend code.' });
@@ -207,22 +290,39 @@ router.post('/me/friend-requests', async (req: AuthenticatedRequest, res: Respon
       await pool.query(`UPDATE friend_relationships SET status = 'accepted', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [friendship.id]);
       await Promise.all([syncAutomaticAchievements(pool, viewerId), syncAutomaticAchievements(pool, targetId)]);
       console.info(`[FriendRequest:${requestId}] reciprocal request auto-accepted`, { elapsedMs: Date.now() - startedAt });
-      return res.json({ message: `You and ${target.rows[0].display_name} are now friends.` });
+      return res.json({ message: `You and ${target.rows[0].display_name} are now friends.`, friendshipStatus: 'friends' });
     }
 
-    console.info(`[FriendRequest:${requestId}] inserting pending relationship`, { viewerId, targetId });
+    const targetMode = String(target.rows[0].friend_request_mode || 'ask') as FriendRequestMode;
+    if (targetMode === 'auto_block') {
+      console.info(`[FriendRequest:${requestId}] blocked by recipient preference`, { viewerId, targetId });
+      return res.status(403).json({ message: `${target.rows[0].display_name} is not accepting friend requests.` });
+    }
+
+    const initialStatus = targetMode === 'auto_accept' ? 'accepted' : 'pending';
+    console.info(`[FriendRequest:${requestId}] inserting relationship`, { viewerId, targetId, initialStatus });
     const inserted = await pool.query(
-      `INSERT INTO friend_relationships (requester_user_id, addressee_user_id)
-       VALUES ($1, $2)
+      `INSERT INTO friend_relationships (requester_user_id, addressee_user_id, status)
+       VALUES ($1, $2, $3)
        RETURNING id, status, created_at`,
-      [viewerId, targetId]
+      [viewerId, targetId, initialStatus]
     );
+
+    if (initialStatus === 'accepted') {
+      await Promise.all([syncAutomaticAchievements(pool, viewerId), syncAutomaticAchievements(pool, targetId)]);
+    }
+
     console.info(`[FriendRequest:${requestId}] SUCCESS`, {
       relationshipId: inserted.rows[0]?.id,
       status: inserted.rows[0]?.status,
       elapsedMs: Date.now() - startedAt
     });
-    return res.status(201).json({ message: `Friend request sent to ${target.rows[0].display_name}.` });
+    return res.status(201).json({
+      message: initialStatus === 'accepted'
+        ? `You and ${target.rows[0].display_name} are now friends.`
+        : `Friend request sent to ${target.rows[0].display_name}.`,
+      friendshipStatus: initialStatus === 'accepted' ? 'friends' : 'outgoing'
+    });
   } catch (error: any) {
     console.error(`[FriendRequest:${requestId}] FAILED`, {
       elapsedMs: Date.now() - startedAt,

@@ -9,6 +9,7 @@
     <nav class="side-nav">
       <button type="button" class="side-nav-button" [class.active]="activeTab === 'public'" (click)="setActiveTab('public')">Public Profile</button>
       <button type="button" class="side-nav-button" [class.active]="activeTab === 'account'" (click)="setActiveTab('account')">My Account</button>
+      <button type="button" class="side-nav-button" [class.active]="activeTab === 'settings'" (click)="setActiveTab('settings')">Settings</button>
       <button type="button" class="side-nav-button" [class.active]="activeTab === 'friends'" (click)="setActiveTab('friends')">Friends</button>
       <button type="button" class="side-nav-button" [class.active]="activeTab === 'inventory'" (click)="setActiveTab('inventory')">Inventory</button>
       <button type="button" class="side-nav-button" [class.active]="activeTab === 'lessons'" (click)="setActiveTab('lessons')">My Lessons</button>
@@ -43,6 +44,41 @@
         <p class="eyebrow">My Account</p><h2>Account information</h2>
         <dl class="account-details"><div><dt>Display name</dt><dd>{{ user?.displayName || 'Learner' }}</dd></div><div><dt>Email address</dt><dd>{{ user?.email || 'No email available' }}</dd></div><div><dt>Account type</dt><dd><span class="account-type-tag" [class.teacher]="profile()?.accountType === 'teacher'">{{ profile()?.accountType === 'teacher' ? 'Teacher' : 'Student' }}</span></dd></div></dl>
         <div class="danger-zone"><h3>Delete account</h3><p>This removes your account from the system.</p><button mat-stroked-button color="warn" type="button" (click)="deleteAccount()" [disabled]="isDeletingAccount">{{ isDeletingAccount ? 'Deleting...' : 'Delete account' }}</button><p class="error-message" *ngIf="accountMessage">{{ accountMessage }}</p></div>
+      </article>
+
+      <article *ngSwitchCase="'settings'" class="content-card settings-panel">
+        <div class="section-title-row"><div><p class="eyebrow">Settings</p><h2>Preferences</h2></div><span class="settings-saving" *ngIf="settingsSaving()">Saving...</span></div>
+        <p class="settings-intro">Choose how the platform looks and how new notifications and friend requests are handled.</p>
+        <p class="friends-message" *ngIf="settingsMessage()">{{ settingsMessage() }}</p>
+
+        <section class="settings-group">
+          <div class="settings-copy"><h3>Appearance</h3><p>Dark mode changes the application theme across the site and is saved to your account.</p></div>
+          <div class="settings-choice-row" role="group" aria-label="Appearance theme">
+            <button type="button" class="settings-choice" [class.active]="userSettings().theme === 'light'" (click)="setTheme('light')" [disabled]="settingsSaving()">Light</button>
+            <button type="button" class="settings-choice" [class.active]="userSettings().theme === 'dark'" (click)="setTheme('dark')" [disabled]="settingsSaving()">Dark</button>
+          </div>
+        </section>
+
+        <section class="settings-group" *ngIf="profile()?.accountType === 'student'">
+          <div class="settings-copy"><h3>Notifications</h3><p>Muted categories will not be sent to your account in future. Existing notifications remain available.</p></div>
+          <label class="settings-toggle-row">
+            <span><strong>Mute competition notifications</strong><small>Do not receive automatic announcements when eligible competitions are created.</small></span>
+            <input type="checkbox" [checked]="userSettings().muteCompetitionNotifications" (change)="setCompetitionNotificationsMuted($any($event.target).checked)" [disabled]="settingsSaving()">
+          </label>
+          <label class="settings-toggle-row">
+            <span><strong>Mute teacher notifications</strong><small>Do not receive future teacher broadcasts sent to all students.</small></span>
+            <input type="checkbox" [checked]="userSettings().muteTeacherNotifications" (change)="setTeacherNotificationsMuted($any($event.target).checked)" [disabled]="settingsSaving()">
+          </label>
+        </section>
+
+        <section class="settings-group">
+          <div class="settings-copy"><h3>Friend requests</h3><p>This preference applies to new incoming requests. Existing pending requests can still be accepted or declined from Friends.</p></div>
+          <div class="friend-request-options" role="radiogroup" aria-label="Friend request behavior">
+            <button type="button" class="friend-request-option" [class.active]="userSettings().friendRequestMode === 'ask'" (click)="setFriendRequestMode('ask')" [disabled]="settingsSaving()"><strong>Let me decide</strong><span>Requests appear in your Friends tab for approval.</span></button>
+            <button type="button" class="friend-request-option" [class.active]="userSettings().friendRequestMode === 'auto_accept'" (click)="setFriendRequestMode('auto_accept')" [disabled]="settingsSaving()"><strong>Auto-accept</strong><span>New requests immediately become friendships.</span></button>
+            <button type="button" class="friend-request-option" [class.active]="userSettings().friendRequestMode === 'auto_block'" (click)="setFriendRequestMode('auto_block')" [disabled]="settingsSaving()"><strong>Auto-block</strong><span>New friend requests are rejected before they are created.</span></button>
+          </div>
+        </section>
       </article>
 
       <article *ngSwitchCase="'friends'" class="content-card">

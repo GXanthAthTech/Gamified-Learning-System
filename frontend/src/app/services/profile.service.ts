@@ -111,7 +111,7 @@ export class ProfileService {
     );
   }
 
-  sendFriendRequest(friendCode: string): Observable<{ message: string }> {
+  sendFriendRequest(friendCode: string): Observable<{ message: string; friendshipStatus?: 'friends' | 'outgoing' }> {
     const code = String(friendCode || '').trim();
     const url = `${this.baseUrl}/me/friend-requests`;
     const startedAt = performance.now();
@@ -123,7 +123,7 @@ export class ProfileService {
     });
 
     return this.http
-      .post<{ message: string }>(url, { friendCode: code }, { headers: this.authHeaders() })
+      .post<{ message: string; friendshipStatus?: 'friends' | 'outgoing' }>(url, { friendCode: code }, { headers: this.authHeaders() })
       .pipe(
         timeout(12000),
         tap({
