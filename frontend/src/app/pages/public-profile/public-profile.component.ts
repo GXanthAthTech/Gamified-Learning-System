@@ -3,7 +3,7 @@ import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FriendshipStatus, PublicProfile } from '../../models/profile.model';
-import { StudentAnalyticsData, StudentAnalyticsRange } from '../../models/teacher.model';
+import { AssignableLesson, StudentAnalyticsData, StudentAnalyticsRange } from '../../models/teacher.model';
 import { AuthService } from '../../services/auth.service';
 import { ProfileService } from '../../services/profile.service';
 import { TeacherService } from '../../services/teacher.service';
@@ -29,12 +29,16 @@ export class PublicProfileComponent implements OnInit {
   message = '';
   friendMessage = '';
 
-  teacherTab: 'profile' | 'analytics' = 'profile';
+  teacherTab: 'profile' | 'analytics' | 'lessons' = 'profile';
   analyticsRange: StudentAnalyticsRange = 'week';
   analytics: StudentAnalyticsData | null = null;
   analyticsLoading = false;
   analyticsMessage = '';
   exporting = false;
+  assignableLessons: AssignableLesson[] = [];
+  assignmentsLoading = false;
+  assignmentMessage = '';
+  updatingLessonId: number | null = null;
 
   ngOnInit(): void {
     console.info('[PublicProfile] component initialised', { url: window.location.href });
@@ -67,11 +71,59 @@ export class PublicProfileComponent implements OnInit {
     });
   }
 
-  setTeacherTab(tab: 'profile' | 'analytics'): void {
+  setTeacherTab(tab: 'profile' | 'analytics' | 'lessons'): void {
     this.teacherTab = tab;
     if (tab === 'analytics' && this.canViewAnalytics && !this.analytics) {
       this.loadAnalytics();
     }
+    if (tab === 'lessons' && this.canViewAnalytics && this.assignableLessons.length === 0) {
+      this.loadAssignableLessons();
+    }
+  }
+
+  loadAssignableLessons(): void {
+    if (!this.profile || !this.canViewAnalytics || this.assignmentsLoading) return;
+    this.assignmentsLoading = true;
+    this.assignmentMessage = '';
+
+    this.teacherService.getStudentLessons(this.profile.friendCode).subscribe({
+      next: ({ lessons }) => {
+        this.assignableLessons = lessons;
+        this.assignmentsLoading = false;
+        this.cdr.markForCheck();
+      },
+      error: (error) => {
+        console.error('[StudentLessons] load failed', error);
+        this.assignmentMessage = error?.error?.message || 'Assignable lessons could not be loaded.';
+        this.assignmentsLoading = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  toggleLessonAssignment(lesson: AssignableLesson): void {
+    if (!this.profile || this.updatingLessonId !== null) return;
+    this.updatingLessonId = lesson.id;
+    this.assignmentMessage = '';
+
+    const request = lesson.assigned
+      ? this.teacherService.removeLesson(this.profile.friendCode, lesson.id)
+      : this.teacherService.assignLesson(this.profile.friendCode, lesson.id);
+
+    request.subscribe({
+      next: ({ message }) => {
+        lesson.assigned = !lesson.assigned;
+        this.assignmentMessage = message;
+        this.updatingLessonId = null;
+        this.cdr.markForCheck();
+      },
+      error: (error) => {
+        console.error('[StudentLessons] assignment update failed', error);
+        this.assignmentMessage = error?.error?.message || 'Lesson assignment could not be updated.';
+        this.updatingLessonId = null;
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   setAnalyticsRange(range: StudentAnalyticsRange): void {

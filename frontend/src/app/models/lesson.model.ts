@@ -11,6 +11,8 @@ export interface LessonSummary {
   lessonType: LessonType;
   content: string;
   timeLimitMinutes: number | null;
+  difficultyTrackCode?: 'easy' | 'medium' | 'hard' | null;
+  assignedByTeacher?: boolean;
   questionCount: number;
   attemptsUsed: number;
   attemptsRemaining: number;

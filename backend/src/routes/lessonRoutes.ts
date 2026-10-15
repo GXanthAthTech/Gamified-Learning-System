@@ -91,16 +91,26 @@ router.use(authenticate);
 router.get('/dashboard-summary', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const result = await pool.query(
-      `WITH owned_lessons AS (
-         SELECT id FROM lessons WHERE owner_user_id = $1 AND status = 'active'
+      `WITH accessible_lessons AS (
+         SELECT l.id
+         FROM lessons l
+         WHERE l.status = 'active'
+           AND (
+             l.owner_user_id = $1
+             OR EXISTS (
+               SELECT 1
+               FROM student_lesson_assignments sla
+               WHERE sla.student_user_id = $1 AND sla.lesson_id = l.id
+             )
+           )
        ), best_attempts AS (
          SELECT DISTINCT ON (lesson_id) lesson_id, score, total_points, percentage, grade
          FROM lesson_attempts
-         WHERE user_id = $1 AND is_disregarded = FALSE AND lesson_id IN (SELECT id FROM owned_lessons)
+         WHERE user_id = $1 AND is_disregarded = FALSE AND lesson_id IN (SELECT id FROM accessible_lessons)
          ORDER BY lesson_id, score DESC, completed_at DESC
        )
        SELECT
-         (SELECT COUNT(*)::int FROM owned_lessons) AS total_lessons,
+         (SELECT COUNT(*)::int FROM accessible_lessons) AS total_lessons,
          (SELECT COUNT(*)::int FROM best_attempts) AS lessons_completed,
          COALESCE((SELECT SUM(score)::int FROM best_attempts), 0) AS quiz_points,
          COALESCE((SELECT SUM(total_points)::int FROM best_attempts), 0) AS available_points,
@@ -138,6 +148,10 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const result = await pool.query(
       `SELECT l.id, l.title, l.description, l.estimated_minutes, l.max_attempts, l.status, l.lesson_type, l.content, l.time_limit_minutes, l.difficulty_track_code, l.created_at, l.updated_at,
+              EXISTS (
+                SELECT 1 FROM student_lesson_assignments sla
+                WHERE sla.student_user_id = $1 AND sla.lesson_id = l.id
+              ) AS assigned_by_teacher,
               (SELECT COUNT(*)::int FROM lesson_questions q WHERE q.lesson_id = l.id) AS question_count,
               COUNT(a.id)::int AS attempts_used,
               MAX(a.score)::int AS best_score,
@@ -146,6 +160,13 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
        FROM lessons l
        LEFT JOIN lesson_attempts a ON a.lesson_id = l.id AND a.user_id = $1 AND a.is_disregarded = FALSE
        WHERE l.owner_user_id = $1
+          OR (
+            l.status = 'active'
+            AND EXISTS (
+              SELECT 1 FROM student_lesson_assignments sla
+              WHERE sla.student_user_id = $1 AND sla.lesson_id = l.id
+            )
+          )
        GROUP BY l.id
        ORDER BY l.created_at DESC, l.id DESC`,
       [req.user!.id]
@@ -153,7 +174,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
     return res.json({ lessons: result.rows.map((row) => ({
       id: row.id, title: row.title, description: row.description,
       estimatedMinutes: row.estimated_minutes, maxAttempts: row.max_attempts, status: row.status,
-      lessonType: row.lesson_type || 'quiz', content: row.content || '', timeLimitMinutes: row.time_limit_minutes, difficultyTrackCode: row.difficulty_track_code, questionCount: row.question_count,
+      lessonType: row.lesson_type || 'quiz', content: row.content || '', timeLimitMinutes: row.time_limit_minutes, difficultyTrackCode: row.difficulty_track_code, assignedByTeacher: Boolean(row.assigned_by_teacher), questionCount: row.question_count,
       attemptsUsed: row.attempts_used, attemptsRemaining: Math.max(0, row.max_attempts - row.attempts_used),
       bestScore: row.best_score, totalPoints: row.total_points, bestPercentage: row.best_percentage,
       createdAt: row.created_at, updatedAt: row.updated_at
@@ -170,13 +191,27 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const lessonResult = await pool.query(
       `SELECT l.id, l.title, l.description, l.estimated_minutes, l.max_attempts, l.status, l.lesson_type, l.content, l.time_limit_minutes, l.difficulty_track_code, l.created_at, l.updated_at,
+              EXISTS (
+                SELECT 1 FROM student_lesson_assignments sla
+                WHERE sla.student_user_id = $2 AND sla.lesson_id = l.id
+              ) AS assigned_by_teacher,
               (SELECT COUNT(*)::int FROM lesson_questions q WHERE q.lesson_id = l.id) AS question_count,
               COUNT(a.id)::int AS attempts_used,
               MAX(a.score)::int AS best_score,
               MAX(a.percentage)::float AS best_percentage
        FROM lessons l
        LEFT JOIN lesson_attempts a ON a.lesson_id = l.id AND a.user_id = $2 AND a.is_disregarded = FALSE
-       WHERE l.id = $1 AND l.owner_user_id = $2
+       WHERE l.id = $1
+         AND (
+           l.owner_user_id = $2
+           OR (
+             l.status = 'active'
+             AND EXISTS (
+               SELECT 1 FROM student_lesson_assignments sla
+               WHERE sla.student_user_id = $2 AND sla.lesson_id = l.id
+             )
+           )
+         )
        GROUP BY l.id`, [lessonId, req.user!.id]);
     if (lessonResult.rows.length === 0) return res.status(404).json({ message: 'Lesson not found.' });
     const questionsResult = await pool.query(
@@ -193,7 +228,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
     return res.json({ lesson: {
       id: lesson.id, title: lesson.title, description: lesson.description,
       estimatedMinutes: lesson.estimated_minutes, maxAttempts: lesson.max_attempts, status: lesson.status,
-      lessonType: lesson.lesson_type || 'quiz', content: lesson.content || '', timeLimitMinutes: lesson.time_limit_minutes, difficultyTrackCode: lesson.difficulty_track_code, questionCount: questionsResult.rows.length === 0 ? 0 : questionMap.size,
+      lessonType: lesson.lesson_type || 'quiz', content: lesson.content || '', timeLimitMinutes: lesson.time_limit_minutes, difficultyTrackCode: lesson.difficulty_track_code, assignedByTeacher: Boolean(lesson.assigned_by_teacher), questionCount: questionsResult.rows.length === 0 ? 0 : questionMap.size,
       attemptsUsed: lesson.attempts_used, attemptsRemaining: Math.max(0, lesson.max_attempts - lesson.attempts_used),
       bestScore: lesson.best_score, bestPercentage: lesson.best_percentage,
       createdAt: lesson.created_at, updatedAt: lesson.updated_at, questions: Array.from(questionMap.values())
@@ -280,7 +315,20 @@ router.post('/:id/attempts', async (req: AuthenticatedRequest, res: Response) =>
     await client.query('BEGIN');
     const userId = req.user!.id;
     const lessonResult = await client.query(
-      'SELECT id, max_attempts FROM lessons WHERE id = $1 AND owner_user_id = $2 FOR UPDATE',
+      `SELECT l.id, l.max_attempts
+       FROM lessons l
+       WHERE l.id = $1
+         AND (
+           l.owner_user_id = $2
+           OR (
+             l.status = 'active'
+             AND EXISTS (
+               SELECT 1 FROM student_lesson_assignments sla
+               WHERE sla.student_user_id = $2 AND sla.lesson_id = l.id
+             )
+           )
+         )
+       FOR UPDATE`,
       [lessonId, userId]
     );
     if (lessonResult.rows.length === 0) {

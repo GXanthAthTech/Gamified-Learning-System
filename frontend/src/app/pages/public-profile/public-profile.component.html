@@ -8,6 +8,7 @@
       <div class="profile-tabs" role="tablist" aria-label="Student profile sections">
         <button type="button" role="tab" [class.active]="teacherTab === 'profile'" [attr.aria-selected]="teacherTab === 'profile'" (click)="setTeacherTab('profile')">Profile</button>
         <button type="button" role="tab" [class.active]="teacherTab === 'analytics'" [attr.aria-selected]="teacherTab === 'analytics'" (click)="setTeacherTab('analytics')">Learning analytics</button>
+        <button type="button" role="tab" [class.active]="teacherTab === 'lessons'" [attr.aria-selected]="teacherTab === 'lessons'" (click)="setTeacherTab('lessons')">Lesson assignments</button>
       </div>
       <button class="export-button" type="button" (click)="exportStudentCsv()" [disabled]="exporting">
         {{ exporting ? 'Preparing CSV...' : 'Export student data (.csv)' }}
@@ -51,6 +52,44 @@
         </div>
       </section>
     </article>
+
+    <section class="assignment-page analytics-page" *ngIf="canViewAnalytics && teacherTab === 'lessons'">
+      <header class="analytics-header assignment-header">
+        <div>
+          <p class="eyebrow">Teacher view</p>
+          <h1>{{ userProfile.displayName }} — lesson assignments</h1>
+          <p>Assign one of your active lessons directly to this student. Assigned lessons appear automatically in the student's My Lessons page.</p>
+        </div>
+      </header>
+
+      <p class="analytics-loading" *ngIf="assignmentsLoading">Loading lessons...</p>
+      <p class="status" *ngIf="assignmentMessage">{{ assignmentMessage }}</p>
+
+      <div class="assignment-list" *ngIf="!assignmentsLoading && assignableLessons.length > 0">
+        <article class="chart-card assignment-row" *ngFor="let lesson of assignableLessons">
+          <div class="assignment-copy">
+            <div class="assignment-title-line">
+              <h2>{{ lesson.title }}</h2>
+              <span class="relationship-tag friends" *ngIf="lesson.assigned">Assigned</span>
+            </div>
+            <p>{{ lesson.description || 'No lesson description provided.' }}</p>
+            <small>{{ lesson.estimatedMinutes }} min</small>
+          </div>
+          <button
+            class="export-button"
+            type="button"
+            (click)="toggleLessonAssignment(lesson)"
+            [disabled]="updatingLessonId !== null">
+            {{ updatingLessonId === lesson.id ? 'Saving...' : (lesson.assigned ? 'Remove' : 'Assign lesson') }}
+          </button>
+        </article>
+      </div>
+
+      <div class="chart-card assignment-empty" *ngIf="!assignmentsLoading && assignableLessons.length === 0">
+        <h2>No active lessons available</h2>
+        <p>Create or activate a lesson in My Lessons first, then return here to assign it.</p>
+      </div>
+    </section>
 
     <section class="analytics-page" *ngIf="canViewAnalytics && teacherTab === 'analytics'">
       <header class="analytics-header">
