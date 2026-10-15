@@ -34,8 +34,16 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/api/auth`;
   private readonly currentUserSignal = signal<AuthUser | null>(this.readStoredUser());
+  private readonly handlePageExit = () => this.clearStoredSession();
 
   readonly currentUser = computed(() => this.currentUserSignal());
+
+  constructor() {
+    // Authentication is intentionally page-session scoped for user testing.
+    // pagehide fires when the document is actually left/closed (and on reload),
+    // but not during Angular's normal client-side route changes.
+    window.addEventListener('pagehide', this.handlePageExit);
+  }
 
   register(payload: RegisterPayload): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${this.baseUrl}/register`, payload);
@@ -76,6 +84,10 @@ export class AuthService {
   }
 
   logout(): void {
+    this.clearStoredSession();
+  }
+
+  private clearStoredSession(): void {
     localStorage.removeItem('authToken');
     localStorage.removeItem('authUser');
 

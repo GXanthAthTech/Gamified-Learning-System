@@ -203,6 +203,18 @@ export async function initDb(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_quest_templates_cadence
       ON quest_templates(cadence, active);
 
+    CREATE TABLE IF NOT EXISTS user_daily_quest_bonuses (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      period_key VARCHAR(30) NOT NULL,
+      powerup_type VARCHAR(20) NOT NULL CHECK (powerup_type IN ('retry', 'shield', 'xp_125', 'xp_150', 'xp_200')),
+      awarded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (user_id, period_key)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_daily_quest_bonuses_user
+      ON user_daily_quest_bonuses(user_id, awarded_at DESC);
+
     CREATE TABLE IF NOT EXISTS user_powerup_inventory (
       user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       retry_count INTEGER NOT NULL DEFAULT 3 CHECK (retry_count >= 0),
