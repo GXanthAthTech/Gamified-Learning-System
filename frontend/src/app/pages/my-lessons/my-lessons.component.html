@@ -4,7 +4,7 @@
       <p class="eyebrow">LESSON MANAGEMENT</p>
       <h1>My Lessons</h1>
       <p class="page-description">
-        Review your lessons or enroll in a predefined difficulty track.
+        Search, review and manage your lessons from one workspace.
       </p>
     </div>
 
@@ -14,76 +14,7 @@
   <p class="message success" *ngIf="successMessage()">{{ successMessage() }}</p>
   <p class="message error" *ngIf="errorMessage()">{{ errorMessage() }}</p>
 
-  <nav class="lessons-tabs" aria-label="My Lessons sections">
-    <button
-      type="button"
-      [class.active]="activeTab() === 'lessons'"
-      (click)="setTab('lessons')"
-    >
-      My Lessons
-    </button>
-    <button
-      type="button"
-      *ngIf="!isTeacher()"
-      [class.active]="activeTab() === 'difficulty'"
-      (click)="setTab('difficulty')"
-    >
-      Difficulty Tracks
-    </button>
-  </nav>
-
-  <section class="difficulty-panel" *ngIf="activeTab() === 'difficulty' && !isTeacher()">
-    <div class="difficulty-intro">
-      <div>
-        <p class="eyebrow">CHOOSE YOUR CHALLENGE</p>
-        <h2>Difficulty Tracks</h2>
-        <p>Each track adds a ready-made set of lessons to My Lessons. You can enroll in more than one track.</p>
-      </div>
-    </div>
-
-    <p class="state-message" *ngIf="tracksLoading()">Loading difficulty tracks...</p>
-
-    <div class="track-grid" *ngIf="!tracksLoading()">
-      <article class="track-card" *ngFor="let track of difficultyTracks()" [attr.data-difficulty]="track.code">
-        <div class="track-heading">
-          <div>
-            <span class="difficulty-badge">{{ track.name }}</span>
-            <h3>{{ track.name }} Track</h3>
-          </div>
-          <span class="enrolled-badge" *ngIf="track.enrolled">Enrolled</span>
-        </div>
-
-        <p class="track-description">{{ track.description }}</p>
-
-        <div class="track-summary">
-          <span>{{ track.lessons.length }} lessons</span>
-          <span>{{ track.lessons.length ? (track.lessons[0].maxAttempts + ' attempts / lesson') : '' }}</span>
-        </div>
-
-        <ol class="track-lessons">
-          <li *ngFor="let lesson of track.lessons">
-            <div>
-              <strong>{{ lesson.title }}</strong>
-              <p>{{ lesson.description }}</p>
-            </div>
-            <span>{{ lesson.questionCount }} Q · {{ lesson.estimatedMinutes }} min</span>
-          </li>
-        </ol>
-
-        <button
-          mat-flat-button
-          type="button"
-          class="enroll-button"
-          (click)="enroll(track)"
-          [disabled]="track.enrolled || busyTrackCode() !== null"
-        >
-          {{ track.enrolled ? 'Enrolled' : (busyTrackCode() === track.code ? 'Enrolling...' : 'Enroll in ' + track.name) }}
-        </button>
-      </article>
-    </div>
-  </section>
-
-  <section class="lesson-panel" *ngIf="activeTab() === 'lessons'">
+  <section class="lesson-panel">
     <div class="filter-bar" aria-label="Lesson filters">
       <label class="search-field">
         <span>Search lessons</span>

@@ -4,15 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 
-import { DifficultyTrack, DifficultyTrackCode } from '../../models/difficulty-track.model';
 import { LessonStatus, LessonSummary } from '../../models/lesson.model';
-import { AuthService } from '../../services/auth.service';
-import { DifficultyTrackService } from '../../services/difficulty-track.service';
 import { LessonService } from '../../services/lesson.service';
 
 type ArchiveFilter = 'all' | 'active' | 'archived';
 type ProgressFilter = 'all' | 'not-started' | 'in-progress' | 'completed';
-type LessonsTab = 'lessons' | 'difficulty';
 
 @Component({
   selector: 'app-my-lessons',
@@ -23,8 +19,6 @@ type LessonsTab = 'lessons' | 'difficulty';
 })
 export class MyLessonsComponent {
   private readonly lessonService = inject(LessonService);
-  private readonly difficultyTrackService = inject(DifficultyTrackService);
-  private readonly authService = inject(AuthService);
 
   readonly lessons = signal<LessonSummary[]>([]);
   readonly loading = signal(true);
@@ -32,12 +26,6 @@ export class MyLessonsComponent {
   readonly successMessage = signal('');
   readonly busyLessonId = signal<number | null>(null);
   readonly expandedLessonId = signal<number | null>(null);
-
-  readonly activeTab = signal<LessonsTab>('lessons');
-  readonly difficultyTracks = signal<DifficultyTrack[]>([]);
-  readonly tracksLoading = signal(false);
-  readonly busyTrackCode = signal<DifficultyTrackCode | null>(null);
-  readonly isTeacher = computed(() => this.authService.isTeacher());
 
   readonly searchTerm = signal('');
   readonly archiveFilter = signal<ArchiveFilter>('all');
@@ -50,23 +38,25 @@ export class MyLessonsComponent {
     const archive = this.archiveFilter();
     const progress = this.progressFilter();
 
-    return this.lessons().filter((lesson) => {
-      const matchesQuery =
-        !query ||
-        lesson.title.toLowerCase().includes(query) ||
-        lesson.description.toLowerCase().includes(query) ||
-        this.ticketKey(lesson).toLowerCase().includes(query);
+    return this.lessons()
+      .filter((lesson) => {
+        const matchesQuery =
+          !query ||
+          lesson.title.toLowerCase().includes(query) ||
+          lesson.description.toLowerCase().includes(query) ||
+          this.ticketKey(lesson).toLowerCase().includes(query);
 
-      const matchesArchive = archive === 'all' || lesson.status === archive;
+        const matchesArchive = archive === 'all' || lesson.status === archive;
 
-      const matchesProgress =
-        progress === 'all' ||
-        (progress === 'not-started' && lesson.attemptsUsed === 0) ||
-        (progress === 'in-progress' && lesson.attemptsUsed > 0 && lesson.attemptsRemaining > 0) ||
-        (progress === 'completed' && lesson.attemptsUsed > 0);
+        const matchesProgress =
+          progress === 'all' ||
+          (progress === 'not-started' && lesson.attemptsUsed === 0) ||
+          (progress === 'in-progress' && lesson.attemptsUsed > 0 && lesson.attemptsRemaining > 0) ||
+          (progress === 'completed' && lesson.attemptsUsed > 0);
 
-      return matchesQuery && matchesArchive && matchesProgress;
-    });
+        return matchesQuery && matchesArchive && matchesProgress;
+      })
+      .sort((a, b) => this.compareLessonsByOrder(a, b));
   });
 
   readonly totalPages = computed(() =>
@@ -89,41 +79,6 @@ export class MyLessonsComponent {
 
   constructor() {
     this.loadLessons();
-    if (!this.authService.isTeacher()) this.loadDifficultyTracks();
-  }
-
-  setTab(tab: LessonsTab): void {
-    if (tab === 'difficulty' && this.authService.isTeacher()) return;
-    this.activeTab.set(tab);
-    this.clearMessages();
-    if (tab === 'difficulty' && this.difficultyTracks().length === 0 && !this.tracksLoading()) {
-      this.loadDifficultyTracks();
-    }
-  }
-
-  enroll(track: DifficultyTrack): void {
-    if (track.enrolled || this.busyTrackCode() !== null) return;
-
-    this.clearMessages();
-    this.busyTrackCode.set(track.code);
-    this.difficultyTrackService.enroll(track.code).subscribe({
-      next: (response) => {
-        this.difficultyTracks.update((tracks) =>
-          tracks.map((item) =>
-            item.code === track.code
-              ? { ...item, enrolled: true, enrolledAt: response.track.enrolledAt }
-              : item
-          )
-        );
-        this.successMessage.set(response.message);
-        this.busyTrackCode.set(null);
-        this.loadLessons(false);
-      },
-      error: (error) => {
-        this.errorMessage.set(error.error?.message || 'The difficulty track could not be enrolled.');
-        this.busyTrackCode.set(null);
-      }
-    });
   }
 
   updateSearch(value: string): void {
@@ -218,6 +173,27 @@ export class MyLessonsComponent {
     return 'In progress';
   }
 
+  private compareLessonsByOrder(a: LessonSummary, b: LessonSummary): number {
+    const aOrder = this.lessonOrderNumber(a.title);
+    const bOrder = this.lessonOrderNumber(b.title);
+
+    if (aOrder !== null && bOrder !== null) {
+      return aOrder - bOrder || a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' });
+    }
+    if (aOrder !== null) return -1;
+    if (bOrder !== null) return 1;
+
+    return a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' });
+  }
+
+  private lessonOrderNumber(title: string): number | null {
+    const match = title.match(/^(?:quiz|test)\s*-.*-\s*(\d+)\s*$/i);
+    if (!match) return null;
+
+    const order = Number(match[1]);
+    return Number.isFinite(order) ? order : null;
+  }
+
   private loadLessons(showLoading = true): void {
     if (showLoading) this.loading.set(true);
     this.lessonService.listLessons().subscribe({
@@ -228,20 +204,6 @@ export class MyLessonsComponent {
       error: (error) => {
         this.errorMessage.set(error.error?.message || 'Lessons could not be loaded.');
         this.loading.set(false);
-      }
-    });
-  }
-
-  private loadDifficultyTracks(): void {
-    this.tracksLoading.set(true);
-    this.difficultyTrackService.listTracks().subscribe({
-      next: ({ tracks }) => {
-        this.difficultyTracks.set(tracks);
-        this.tracksLoading.set(false);
-      },
-      error: (error) => {
-        this.errorMessage.set(error.error?.message || 'Difficulty tracks could not be loaded.');
-        this.tracksLoading.set(false);
       }
     });
   }

@@ -112,3 +112,16 @@ h1 { margin: 0; font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.05; }
   .lesson-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .expanded-row td { padding-left: 10px; }
 }
+
+
+.track-origin-label {
+  display: inline-flex;
+  margin-left: 8px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #eef4ff;
+  color: #2454b8;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: capitalize;
+}
