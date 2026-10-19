@@ -4,11 +4,15 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 
+import { DifficultyTrack, DifficultyTrackCode } from '../../models/difficulty-track.model';
 import { LessonStatus, LessonSummary } from '../../models/lesson.model';
+import { AuthService } from '../../services/auth.service';
+import { DifficultyTrackService } from '../../services/difficulty-track.service';
 import { LessonService } from '../../services/lesson.service';
 
 type ArchiveFilter = 'all' | 'active' | 'archived';
 type ProgressFilter = 'all' | 'not-started' | 'in-progress' | 'completed';
+type LessonsTab = 'lessons' | 'difficulty';
 
 @Component({
   selector: 'app-my-lessons',
@@ -19,6 +23,8 @@ type ProgressFilter = 'all' | 'not-started' | 'in-progress' | 'completed';
 })
 export class MyLessonsComponent {
   private readonly lessonService = inject(LessonService);
+  private readonly difficultyTrackService = inject(DifficultyTrackService);
+  private readonly authService = inject(AuthService);
 
   readonly lessons = signal<LessonSummary[]>([]);
   readonly loading = signal(true);
@@ -26,6 +32,12 @@ export class MyLessonsComponent {
   readonly successMessage = signal('');
   readonly busyLessonId = signal<number | null>(null);
   readonly expandedLessonId = signal<number | null>(null);
+
+  readonly activeTab = signal<LessonsTab>('lessons');
+  readonly difficultyTracks = signal<DifficultyTrack[]>([]);
+  readonly tracksLoading = signal(false);
+  readonly busyTrackCode = signal<DifficultyTrackCode | null>(null);
+  readonly isTeacher = computed(() => this.authService.isTeacher());
 
   readonly searchTerm = signal('');
   readonly archiveFilter = signal<ArchiveFilter>('all');
@@ -77,6 +89,41 @@ export class MyLessonsComponent {
 
   constructor() {
     this.loadLessons();
+    if (!this.authService.isTeacher()) this.loadDifficultyTracks();
+  }
+
+  setTab(tab: LessonsTab): void {
+    if (tab === 'difficulty' && this.authService.isTeacher()) return;
+    this.activeTab.set(tab);
+    this.clearMessages();
+    if (tab === 'difficulty' && this.difficultyTracks().length === 0 && !this.tracksLoading()) {
+      this.loadDifficultyTracks();
+    }
+  }
+
+  enroll(track: DifficultyTrack): void {
+    if (track.enrolled || this.busyTrackCode() !== null) return;
+
+    this.clearMessages();
+    this.busyTrackCode.set(track.code);
+    this.difficultyTrackService.enroll(track.code).subscribe({
+      next: (response) => {
+        this.difficultyTracks.update((tracks) =>
+          tracks.map((item) =>
+            item.code === track.code
+              ? { ...item, enrolled: true, enrolledAt: response.track.enrolledAt }
+              : item
+          )
+        );
+        this.successMessage.set(response.message);
+        this.busyTrackCode.set(null);
+        this.loadLessons(false);
+      },
+      error: (error) => {
+        this.errorMessage.set(error.error?.message || 'The difficulty track could not be enrolled.');
+        this.busyTrackCode.set(null);
+      }
+    });
   }
 
   updateSearch(value: string): void {
@@ -171,7 +218,8 @@ export class MyLessonsComponent {
     return 'In progress';
   }
 
-  private loadLessons(): void {
+  private loadLessons(showLoading = true): void {
+    if (showLoading) this.loading.set(true);
     this.lessonService.listLessons().subscribe({
       next: ({ lessons }) => {
         this.lessons.set(lessons);
@@ -180,6 +228,20 @@ export class MyLessonsComponent {
       error: (error) => {
         this.errorMessage.set(error.error?.message || 'Lessons could not be loaded.');
         this.loading.set(false);
+      }
+    });
+  }
+
+  private loadDifficultyTracks(): void {
+    this.tracksLoading.set(true);
+    this.difficultyTrackService.listTracks().subscribe({
+      next: ({ tracks }) => {
+        this.difficultyTracks.set(tracks);
+        this.tracksLoading.set(false);
+      },
+      error: (error) => {
+        this.errorMessage.set(error.error?.message || 'Difficulty tracks could not be loaded.');
+        this.tracksLoading.set(false);
       }
     });
   }
