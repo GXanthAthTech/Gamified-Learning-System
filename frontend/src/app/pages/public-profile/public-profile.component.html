@@ -8,7 +8,7 @@
       <div class="profile-tabs" role="tablist" aria-label="Student profile sections">
         <button type="button" role="tab" [class.active]="teacherTab === 'profile'" [attr.aria-selected]="teacherTab === 'profile'" (click)="setTeacherTab('profile')">Profile</button>
         <button type="button" role="tab" [class.active]="teacherTab === 'analytics'" [attr.aria-selected]="teacherTab === 'analytics'" (click)="setTeacherTab('analytics')">Learning analytics</button>
-        <button type="button" role="tab" [class.active]="teacherTab === 'lessons'" [attr.aria-selected]="teacherTab === 'lessons'" (click)="setTeacherTab('lessons')">Lesson assignments</button>
+        <button type="button" role="tab" [class.active]="teacherTab === 'lessons'" [attr.aria-selected]="teacherTab === 'lessons'" (click)="setTeacherTab('lessons')">Assign lessons</button>
       </div>
       <button class="export-button" type="button" (click)="exportStudentCsv()" [disabled]="exporting">
         {{ exporting ? 'Preparing CSV...' : 'Export student data (.csv)' }}
