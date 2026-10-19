@@ -62,8 +62,30 @@
         </div>
       </header>
 
+      <section class="batch-assignment-card">
+        <div>
+          <h2>Batch upload and assign</h2>
+          <p>Select multiple lesson JSON files. Each valid lesson will be uploaded to your lesson library and immediately assigned to {{ userProfile.displayName }}.</p>
+        </div>
+        <label class="batch-upload-button" [class.disabled]="batchUploading">
+          <input
+            type="file"
+            accept="application/json,.json"
+            multiple
+            [disabled]="batchUploading"
+            (change)="handleBatchLessonFiles($event)"
+          />
+          {{ batchUploading ? 'Uploading...' : 'Choose JSON files' }}
+        </label>
+      </section>
+      <p class="batch-progress" *ngIf="batchUploadProgress">{{ batchUploadProgress }}</p>
+      <div class="batch-errors" *ngIf="batchUploadDetails.length > 0">
+        <strong>Files that could not be assigned:</strong>
+        <ul><li *ngFor="let detail of batchUploadDetails">{{ detail }}</li></ul>
+      </div>
+
       <p class="analytics-loading" *ngIf="assignmentsLoading">Loading lessons...</p>
-      <p class="status" *ngIf="assignmentMessage">{{ assignmentMessage }}</p>
+      <p class="status assignment-status" *ngIf="assignmentMessage">{{ assignmentMessage }}</p>
 
       <div class="assignment-list" *ngIf="!assignmentsLoading && assignableLessons.length > 0">
         <article class="chart-card assignment-row" *ngFor="let lesson of assignableLessons">

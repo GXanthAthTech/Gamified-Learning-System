@@ -1,10 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { LessonUpload } from '../../models/lesson.model';
 import { FriendshipStatus, PublicProfile } from '../../models/profile.model';
 import { AssignableLesson, StudentAnalyticsData, StudentAnalyticsRange } from '../../models/teacher.model';
 import { AuthService } from '../../services/auth.service';
+import { LessonService } from '../../services/lesson.service';
 import { ProfileService } from '../../services/profile.service';
 import { TeacherService } from '../../services/teacher.service';
 
@@ -20,6 +23,7 @@ export class PublicProfileComponent implements OnInit {
   readonly profileService = inject(ProfileService);
   readonly authService = inject(AuthService);
   private readonly teacherService = inject(TeacherService);
+  private readonly lessonService = inject(LessonService);
   private readonly cdr = inject(ChangeDetectorRef);
 
   profile: PublicProfile | null = null;
@@ -39,6 +43,9 @@ export class PublicProfileComponent implements OnInit {
   assignmentsLoading = false;
   assignmentMessage = '';
   updatingLessonId: number | null = null;
+  batchUploading = false;
+  batchUploadProgress = '';
+  batchUploadDetails: string[] = [];
 
   ngOnInit(): void {
     console.info('[PublicProfile] component initialised', { url: window.location.href });
@@ -99,6 +106,56 @@ export class PublicProfileComponent implements OnInit {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  async handleBatchLessonFiles(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files || []);
+    if (!this.profile || !this.canViewAnalytics || this.batchUploading || files.length === 0) return;
+
+    const invalidFiles = files.filter((file) => !file.name.toLowerCase().endsWith('.json'));
+    if (invalidFiles.length > 0) {
+      this.assignmentMessage = `Only JSON lesson files are supported. Remove: ${invalidFiles.map((file) => file.name).join(', ')}`;
+      input.value = '';
+      this.cdr.markForCheck();
+      return;
+    }
+
+    this.batchUploading = true;
+    this.batchUploadDetails = [];
+    this.assignmentMessage = '';
+    let assignedCount = 0;
+
+    for (let index = 0; index < files.length; index += 1) {
+      const file = files[index];
+      this.batchUploadProgress = `Uploading ${index + 1} of ${files.length}: ${file.name}`;
+      this.cdr.markForCheck();
+
+      try {
+        const raw = await file.text();
+        const lesson = JSON.parse(raw) as LessonUpload;
+        const uploadResponse = await firstValueFrom(this.lessonService.uploadLesson(lesson));
+        await firstValueFrom(this.teacherService.assignLesson(this.profile.friendCode, uploadResponse.lesson.id));
+        assignedCount += 1;
+      } catch (error: any) {
+        const validationErrors = Array.isArray(error?.error?.errors) ? ` ${error.error.errors.join(' ')}` : '';
+        const reason = error?.error?.message || (error instanceof SyntaxError ? 'Invalid JSON.' : 'Upload or assignment failed.');
+        this.batchUploadDetails.push(`${file.name}: ${reason}${validationErrors}`);
+      }
+    }
+
+    this.batchUploading = false;
+    this.batchUploadProgress = '';
+    input.value = '';
+
+    if (this.batchUploadDetails.length === 0) {
+      this.assignmentMessage = `${assignedCount} lesson${assignedCount === 1 ? '' : 's'} uploaded and assigned successfully.`;
+    } else {
+      this.assignmentMessage = `${assignedCount} of ${files.length} lessons uploaded and assigned. ${this.batchUploadDetails.length} failed.`;
+    }
+
+    this.loadAssignableLessons();
+    this.cdr.markForCheck();
   }
 
   toggleLessonAssignment(lesson: AssignableLesson): void {
