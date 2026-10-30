@@ -174,6 +174,7 @@
             <div class="chart-scroll">
               <div class="bar-chart grouped">
                 <div class="chart-column" *ngFor="let bucket of analyticsData.buckets; let i = index">
+                  <div class="value-label" aria-hidden="true"></div>
                   <div class="bar-area group-bars">
                     <div class="bar quiz" [style.height.%]="barHeight(bucket.quizAttempts, metricMax('quizAttempts'))" [title]="bucket.quizAttempts + ' quiz attempts'"></div>
                     <div class="bar complete" [style.height.%]="barHeight(bucket.lessonsCompleted, metricMax('lessonsCompleted'))" [title]="bucket.lessonsCompleted + ' lessons completed'"></div>
@@ -208,6 +209,7 @@
             <div class="chart-scroll">
               <div class="bar-chart grouped">
                 <div class="chart-column" *ngFor="let bucket of analyticsData.buckets; let i = index">
+                  <div class="value-label" aria-hidden="true"></div>
                   <div class="bar-area group-bars two">
                     <div class="bar entry" [style.height.%]="barHeight(bucket.competitionEntries, metricMax('competitionEntries'))" [title]="bucket.competitionEntries + ' competitions joined'"></div>
                     <div class="bar competition" [style.height.%]="barHeight(bucket.competitionQuizzes, metricMax('competitionQuizzes'))" [title]="bucket.competitionQuizzes + ' competition quizzes'"></div>
