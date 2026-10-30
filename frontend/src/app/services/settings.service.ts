@@ -23,6 +23,7 @@ export class SettingsService {
     }
   }
 
+  // Load saved preferences and apply active theme
   loadSettings(): void {
     if (this.loading) return;
     const token = this.token();
@@ -56,6 +57,7 @@ export class SettingsService {
     );
   }
 
+  // Reset account-specific preferences after logout
   resetForLogout(): void {
     this.loading = false;
     this.loaded.set(false);
@@ -64,6 +66,7 @@ export class SettingsService {
     this.applyTheme('light');
   }
 
+  // Apply selected theme to document
   private applyTheme(theme: ThemePreference): void {
     document.documentElement.classList.toggle('dark-theme', theme === 'dark');
     document.documentElement.dataset['theme'] = theme;

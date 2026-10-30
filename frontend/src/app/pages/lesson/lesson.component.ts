@@ -66,6 +66,7 @@ export class LessonComponent implements OnDestroy {
     this.stopTimer();
   }
 
+  // Start assessment attempt and enable timer when required
   startQuiz(): void {
     const lesson = this.lesson();
     if (!lesson || lesson.attemptsRemaining <= 0 || this.quizStarted() || this.startingQuiz()) return;
@@ -98,10 +99,12 @@ export class LessonComponent implements OnDestroy {
     this.currentQuestionIndex.update((index) => Math.min(lastIndex, index + 1));
   }
 
+  // Submit answers once required questions have been completed
   submitLesson(): void {
     this.saveAttempt(false);
   }
 
+  // Reset local answers for another permitted attempt
   restartLesson(): void {
     const lesson = this.lesson();
     if (!lesson || lesson.attemptsRemaining <= 0) return;
@@ -116,13 +119,14 @@ export class LessonComponent implements OnDestroy {
     this.timedOut.set(false);
     this.remainingSeconds.set(null);
 
-    // Guided lessons and timed quizzes require the learner to explicitly
-    // start again. Ordinary untimed quizzes start immediately.
+    // Guided lessons and timed quizzes require the learner to explicitly start again.
+    // Ordinary untimed quizzes start immediately
     const requiresStart = lesson.lessonType === 'guided' || !!lesson.timeLimitMinutes;
     this.quizStarted.set(!requiresStart);
     if (!requiresStart) this.attemptStartedAt = Date.now();
   }
 
+  // Submit answers to backend, including automatic timeout submissions
   private saveAttempt(forceFromTimeout: boolean): void {
     const lesson = this.lesson();
     if (!lesson || lesson.attemptsRemaining <= 0 || this.submitting() || this.submitted()) return;
@@ -155,11 +159,12 @@ export class LessonComponent implements OnDestroy {
     });
   }
 
+  // Fetch lesson details and initialize quiz state
   private loadLesson(): void {
     this.lessonService.getLesson(this.lessonId).subscribe({
       next: ({ lesson }) => {
-        // Protect older rows created before lesson_type/content/time_limit_minutes
-        // were introduced. The backend also normalises these values.
+        // Protect older rows created before lesson_type/content/time_limit_minutes were introduced
+        // The backend also normalises these values
         const normalisedLesson: Lesson = {
           ...lesson,
           lessonType: lesson.lessonType || 'quiz',
@@ -181,6 +186,7 @@ export class LessonComponent implements OnDestroy {
     });
   }
 
+  // Track quiz deadline and submit attempt when time runs out
   private startTimer(timeLimitMinutes: number | null): void {
     this.stopTimer();
     if (!timeLimitMinutes || timeLimitMinutes <= 0) {
@@ -205,6 +211,7 @@ export class LessonComponent implements OnDestroy {
     }, 1000);
   }
 
+  // Clear quiz countdown when leaving or submitting
   private stopTimer(): void {
     if (this.timerHandle !== null) {
       clearInterval(this.timerHandle);

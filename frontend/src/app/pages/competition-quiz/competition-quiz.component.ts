@@ -70,6 +70,7 @@ export class CompetitionQuizComponent implements OnDestroy {
     this.currentQuestionIndex.update((index) => Math.min(max, index + 1));
   }
 
+  // Submit selected answers, also allowing automatic submission on timeout
   submit(fromTimeout = false): void {
     const quiz = this.quiz();
     if (!quiz || this.submitting() || this.result()) return;
@@ -98,6 +99,7 @@ export class CompetitionQuizComponent implements OnDestroy {
     this.stopTimer();
   }
 
+  // Load competition quiz and restore remaining time from server deadline
   private loadQuiz(): void {
     this.loading.set(true);
     this.competitionService.getQuiz(this.competitionId, this.quizId).subscribe({
@@ -114,6 +116,7 @@ export class CompetitionQuizComponent implements OnDestroy {
     });
   }
 
+  // Update remaining time and submit automatically once deadline passes
   private startTimer(deadlineIso: string): void {
     this.stopTimer();
     const deadline = new Date(deadlineIso).getTime();
@@ -130,6 +133,7 @@ export class CompetitionQuizComponent implements OnDestroy {
     this.timerHandle = setInterval(update, 500);
   }
 
+  // Clear active countdown interval
   private stopTimer(): void {
     if (this.timerHandle) clearInterval(this.timerHandle);
     this.timerHandle = null;

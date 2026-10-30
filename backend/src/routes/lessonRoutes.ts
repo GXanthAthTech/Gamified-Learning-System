@@ -28,6 +28,7 @@ type LessonInput = {
 type AttemptInput = { answers?: number[]; durationSeconds?: number };
 type LessonStatus = 'active' | 'archived';
 
+// Check lesson fields and question structure before saving
 function validateLesson(input: LessonInput): string[] {
   const errors: string[] = [];
   const title = input.title?.trim();
@@ -55,6 +56,7 @@ function validateLesson(input: LessonInput): string[] {
   return errors;
 }
 
+// Convert quiz percentage to letter grade
 function gradeFor(percentage: number): string {
   if (percentage >= 70) return 'A';
   if (percentage >= 60) return 'B';
@@ -64,14 +66,17 @@ function gradeFor(percentage: number): string {
 }
 
 
+// Calculate level from total experience using progression curve
 function levelFromExperience(experiencePoints: number): number {
   return Math.floor((Math.sqrt(8 * experiencePoints + 1) - 1) / 2);
 }
 
+// Calculate experience required to reach specified level
 function experienceForLevel(level: number): number {
   return (level * (level + 1)) / 2;
 }
 
+// Build level progress and experience remaining for next level
 function progressionFromExperience(experiencePoints: number) {
   const level = levelFromExperience(experiencePoints);
   const levelStartExperience = experienceForLevel(level);
@@ -88,6 +93,7 @@ function progressionFromExperience(experiencePoints: number) {
 
 router.use(authenticate);
 
+// Collect current student lesson activity and progress summary
 router.get('/dashboard-summary', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const result = await pool.query(
@@ -144,6 +150,7 @@ router.get('/dashboard-summary', async (req: AuthenticatedRequest, res: Response
   }
 });
 
+// List lessons visible to current user
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const result = await pool.query(
@@ -185,6 +192,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Load lesson content, questions and previous attempts
 router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
   const lessonId = Number(req.params.id);
   if (!Number.isInteger(lessonId)) return res.status(400).json({ message: 'Invalid lesson id.' });
@@ -240,6 +248,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
 });
 
 
+// Update lesson availability after checking ownership
 router.patch('/:id/status', async (req: AuthenticatedRequest, res: Response) => {
   const lessonId = Number(req.params.id);
   const status = req.body?.status as LessonStatus;
@@ -279,6 +288,7 @@ router.patch('/:id/status', async (req: AuthenticatedRequest, res: Response) => 
   }
 });
 
+// Remove owned lesson and related records
 router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
   const lessonId = Number(req.params.id);
 
@@ -303,6 +313,7 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Grade submission, save attempt and update student rewards atomically
 router.post('/:id/attempts', async (req: AuthenticatedRequest, res: Response) => {
   const lessonId = Number(req.params.id);
   const input = req.body as AttemptInput;
@@ -384,9 +395,7 @@ router.post('/:id/attempts', async (req: AuthenticatedRequest, res: Response) =>
     );
     const userProgress = userProgressResult.rows[0];
 
-    // A Shield stays armed through perfect scores and is consumed only by the
-    // next non-perfect result. The protected attempt is retained for audit but
-    // excluded from attempts, quests, tracking and leaderboards.
+    // Shield remains armed on perfect scores and excludes next non-perfect attempt from progression
     const shieldProtected = Boolean(powerupState.shield_active) && percentage < 100;
     if (shieldProtected) {
       const saved = await client.query(
@@ -545,6 +554,7 @@ router.post('/:id/attempts', async (req: AuthenticatedRequest, res: Response) =>
   }
 });
 
+// Validate and create lesson with questions and options
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   const input = req.body as LessonInput;
   const validationErrors = validateLesson(input);

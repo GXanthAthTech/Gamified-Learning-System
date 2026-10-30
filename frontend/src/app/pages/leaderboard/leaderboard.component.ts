@@ -18,6 +18,7 @@ export class LeaderboardComponent implements OnInit {
 
   ngOnInit(): void { this.load('level'); }
 
+  // Fetch teacher leaderboard using selected ranking metric
   load(metric: 'level' | 'streak' | 'points'): void {
     this.metric.set(metric); this.loading.set(true); this.message.set(''); this.exportMessage.set('');
     this.teacherService.getLeaderboard(metric).subscribe({
@@ -26,6 +27,7 @@ export class LeaderboardComponent implements OnInit {
     });
   }
 
+  // Export current leaderboard as CSV
   exportCsv(): void {
     if (this.exporting()) return;
     this.exporting.set(true);

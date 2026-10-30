@@ -14,6 +14,7 @@ type TrackQuestion = {
 
 router.use(authenticate);
 
+// List available difficulty tracks and enrollment status
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const result = await pool.query(
@@ -64,6 +65,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Enroll student in selected difficulty track
 router.post('/:code/enroll', async (req: AuthenticatedRequest, res: Response) => {
   const code = String(req.params.code || '').trim().toLowerCase();
   if (!['easy', 'medium', 'hard'].includes(code)) {

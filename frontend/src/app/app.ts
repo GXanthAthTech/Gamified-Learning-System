@@ -28,15 +28,18 @@ import { SettingsService } from './services/settings.service';
 export class App {
   title = 'Gamified Learning Platform';
 
+  // Inject services for dialogs, navigation, authentication and user settings
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly messageService = inject(MessageService);
   private readonly settingsService = inject(SettingsService);
 
+  // Expose unread message count to  application template
   readonly messageUnreadCount = this.messageService.unreadCount;
 
   constructor() {
+    // Start user-specific services post-login and clear them when user logs out
     effect(() => {
       if (this.authService.currentUser()) {
         this.messageService.startUnreadPolling();
@@ -48,14 +51,17 @@ export class App {
     });
   }
 
+  // Check whether current user is authenticated
   isLoggedIn(): boolean {
     return this.authService.isLoggedIn();
   }
 
+  // Check whether current user has teacher permissions
   isTeacher(): boolean {
     return this.authService.isTeacher();
   }
 
+  // Direct logged-in users to dashboard and visitors to home page
   goToDashboardFromBrand(): void {
     if (this.authService.isLoggedIn()) {
       this.router.navigate(['/dashboard']);
@@ -65,6 +71,7 @@ export class App {
     this.router.navigate(['/']);
   }
 
+  // Open authentication dialog in login mode
   openLoginDialog(): void {
     this.dialog.open(AuthDialogComponent, {
       data: { mode: 'login' },
@@ -74,6 +81,7 @@ export class App {
     });
   }
 
+  // Open authentication dialog in registration mode
   openRegisterDialog(): void {
     this.dialog.open(AuthDialogComponent, {
       data: { mode: 'register' },
@@ -83,6 +91,7 @@ export class App {
     });
   }
 
+  // End current session and return to the home page
   logout(): void {
     this.authService.logout();
     this.router.navigate(['/']);

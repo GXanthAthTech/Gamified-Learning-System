@@ -62,14 +62,17 @@ const POWER_UPS: Array<{ type: PowerUpType; label: string; inventoryColumn: stri
   { type: 'xp_200', label: '2x XP Multiplier', inventoryColumn: 'xp_200_count' }
 ];
 
+// Calculate level from total experience using progression curve
 function levelFromExperience(experiencePoints: number): number {
   return Math.floor((Math.sqrt(8 * experiencePoints + 1) - 1) / 2);
 }
 
+// Calculate experience required to reach specified level
 function experienceForLevel(level: number): number {
   return (level * (level + 1)) / 2;
 }
 
+// Build level progress and experience remaining for next level
 function progressionFromExperience(experiencePoints: number) {
   const level = levelFromExperience(experiencePoints);
   const levelStartExperience = experienceForLevel(level);
@@ -84,17 +87,20 @@ function progressionFromExperience(experiencePoints: number) {
   };
 }
 
+// Choose weekly quest reward
 function weeklyPowerUpReward(code: string, periodKey: string): PowerUpReward {
   const digest = createHash('sha256').update(`${code}:${periodKey}`).digest();
   const selected = POWER_UPS[digest[0] % POWER_UPS.length];
   return { type: selected.type, label: selected.label, quantity: 2 };
 }
 
+// Select reward for completed daily quests
 function randomDailyPowerUp(): PowerUpReward {
   const selected = POWER_UPS[randomInt(POWER_UPS.length)];
   return { type: selected.type, label: selected.label, quantity: 1 };
 }
 
+// Create missing inventory records before awarding rewards
 async function ensurePowerUpInventory(client: PoolClient, userId: number): Promise<void> {
   await client.query(
     `INSERT INTO user_powerup_inventory (user_id)
@@ -104,6 +110,7 @@ async function ensurePowerUpInventory(client: PoolClient, userId: number): Promi
   );
 }
 
+// Add quest reward to inventory
 async function grantPowerUp(
   client: PoolClient,
   userId: number,
@@ -122,6 +129,7 @@ async function grantPowerUp(
   );
 }
 
+// Determine current quest period and reset boundary
 async function getPeriodInfo(client: PoolClient | typeof pool = pool): Promise<PeriodInfo> {
   const result = await client.query(`
     SELECT
@@ -139,6 +147,7 @@ async function getPeriodInfo(client: PoolClient | typeof pool = pool): Promise<P
   };
 }
 
+// Load active quest definitions
 async function loadTemplates(
   cadence: QuestCadence,
   periodSeed: string,
@@ -159,6 +168,7 @@ async function loadTemplates(
   return result.rows;
 }
 
+// Collect activity totals used to evaluate quest progress
 async function loadStats(
   userId: number,
   startDate: string | null,
@@ -234,6 +244,7 @@ async function loadStats(
   };
 }
 
+// Calculate completion progress for selected quest
 function progressForQuest(template: QuestTemplateRow, stats: QuestStats): number {
   switch (template.metric) {
     case 'attempts': return stats.attempts;
@@ -256,12 +267,14 @@ function progressForQuest(template: QuestTemplateRow, stats: QuestStats): number
   }
 }
 
+// Build identifier used to track periodic quest progress
 function periodKeyFor(cadence: QuestCadence, periods: PeriodInfo): string {
   if (cadence === 'daily') return `day:${periods.today}`;
   if (cadence === 'weekly') return `week:${periods.weekStart}`;
   return 'permanent';
 }
 
+// Prepare quest status and claim availability
 function mapQuest(
   template: QuestTemplateRow,
   stats: QuestStats,
@@ -280,14 +293,15 @@ function mapQuest(
     completed: progress >= template.target_value,
     claimed: claimed.has(`${template.id}:${periodKey}`),
     rewardXp: template.reward_xp,
-    // Daily power-ups are now awarded once for completing the full daily set.
-    // Weekly quests retain their existing two-item power-up reward.
+    // Daily power-ups are now awarded once for completing the full daily set
+    // Weekly quests retain their existing two-item power-up reward
     rewardPowerUp: template.cadence === 'weekly'
       ? weeklyPowerUpReward(template.code, periodKey)
       : null
   };
 }
 
+// Combine quest definitions and activity into current board
 async function buildBoard(userId: number, client: PoolClient | typeof pool = pool) {
   const periods = await getPeriodInfo(client);
   const [dailyTemplates, weeklyTemplates, permanentTemplates] = await Promise.all([
@@ -332,6 +346,7 @@ async function buildBoard(userId: number, client: PoolClient | typeof pool = poo
   };
 }
 
+// Load current daily and weekly quest progress
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     return res.json(await buildBoard(req.user!.id));
@@ -341,6 +356,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Validate completed quest and award rewards once
 router.post('/:code/claim', async (req: AuthenticatedRequest, res: Response) => {
   const code = String(req.params.code || '').trim();
   if (!code) return res.status(400).json({ message: 'Quest code is required.' });

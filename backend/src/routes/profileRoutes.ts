@@ -6,10 +6,12 @@ import { syncAutomaticAchievements } from '../achievementUtils';
 const router = Router();
 const allowedAvatars = new Set(['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4']);
 
+// Calculate displayed user level
 function levelFromExperience(experiencePoints: number): number {
   return Math.floor((Math.sqrt(8 * experiencePoints + 1) - 1) / 2);
 }
 
+// Choose profile border corresponding to user level
 function borderForLevel(level: number): string {
   if (level >= 10) return 'diamond';
   if (level >= 5) return 'gold';
@@ -17,6 +19,7 @@ function borderForLevel(level: number): string {
   return 'bronze';
 }
 
+// Prepare public-facing profile information
 function mapProfile(row: any, achievements: any[]) {
   const experiencePoints = Number(row.experience_points || 0);
   const level = levelFromExperience(experiencePoints);
@@ -45,6 +48,7 @@ function mapProfile(row: any, achievements: any[]) {
   };
 }
 
+// Load stored profile and progression information
 async function loadProfile(userId: number) {
   const [userResult, achievementResult] = await Promise.all([
     pool.query(
@@ -70,6 +74,7 @@ async function loadProfile(userId: number) {
 
 
 
+// Prepare friend entry for frontend
 function mapFriend(row: any) {
   const experiencePoints = Number(row.experience_points || 0);
   return {
@@ -87,6 +92,7 @@ router.use(authenticate);
 type FriendRequestMode = 'ask' | 'auto_accept' | 'auto_block';
 type ThemePreference = 'light' | 'dark';
 
+// Convert stored settings into API format
 function mapPreferences(row: any) {
   return {
     theme: (row?.theme === 'dark' ? 'dark' : 'light') as ThemePreference,
@@ -98,6 +104,7 @@ function mapPreferences(row: any) {
   };
 }
 
+// Load account preferences and default missing values
 async function loadPreferences(userId: number) {
   await pool.query(
     `INSERT INTO user_preferences (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING`,
@@ -112,6 +119,7 @@ async function loadPreferences(userId: number) {
   return mapPreferences(result.rows[0]);
 }
 
+// Load personal notification and profile preferences
 router.get('/me/settings', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const settings = await loadPreferences(req.user!.id);
@@ -122,6 +130,7 @@ router.get('/me/settings', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Validate and save account preferences
 router.patch('/me/settings', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -160,6 +169,7 @@ router.patch('/me/settings', async (req: AuthenticatedRequest, res: Response) =>
   }
 });
 
+// Return authenticated user profile
 router.get('/me', async (req: AuthenticatedRequest, res: Response) => {
   try {
     await syncAutomaticAchievements(pool, req.user!.id);
@@ -172,6 +182,7 @@ router.get('/me', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Update selected profile avatar
 router.patch('/me/avatar', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const avatarKey = String(req.body?.avatarKey || '');
@@ -188,6 +199,7 @@ router.patch('/me/avatar', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// List accepted friends
 router.get('/me/friends', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const result = await pool.query(
@@ -206,6 +218,7 @@ router.get('/me/friends', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// List pending friend requests
 router.get('/me/friend-requests', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const [incoming, outgoing] = await Promise.all([
@@ -230,6 +243,7 @@ router.get('/me/friend-requests', async (req: AuthenticatedRequest, res: Respons
   }
 });
 
+// Send friend request using friend code
 router.post('/me/friend-requests', async (req: AuthenticatedRequest, res: Response) => {
   const requestId = Math.random().toString(36).slice(2, 9);
   const startedAt = Date.now();
@@ -345,6 +359,7 @@ router.post('/me/friend-requests', async (req: AuthenticatedRequest, res: Respon
   }
 });
 
+// Accept pending request and establish friendship
 router.post('/me/friend-requests/:requestId/accept', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const result = await pool.query(
@@ -365,6 +380,7 @@ router.post('/me/friend-requests/:requestId/accept', async (req: AuthenticatedRe
   }
 });
 
+// Reject or cancel pending friend request
 router.delete('/me/friend-requests/:requestId', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const result = await pool.query(
@@ -380,6 +396,7 @@ router.delete('/me/friend-requests/:requestId', async (req: AuthenticatedRequest
   }
 });
 
+// Remove existing friendship
 router.delete('/me/friends/:friendCode', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const target = await pool.query('SELECT id FROM users WHERE friend_code = $1', [req.params.friendCode]);
@@ -397,6 +414,7 @@ router.delete('/me/friends/:friendCode', async (req: AuthenticatedRequest, res: 
   }
 });
 
+// Load public profile using friend code
 router.get('/:friendCode', async (req: AuthenticatedRequest, res: Response) => {
   const requestId = Math.random().toString(36).slice(2, 9);
   const startedAt = Date.now();
@@ -443,7 +461,7 @@ router.get('/:friendCode', async (req: AuthenticatedRequest, res: Response) => {
     }
 
     // Achievements are non-essential profile decoration. If a migrated Railway DB
-    // is missing/locking that table, return the profile without badges instead of hanging.
+    // is missing/locking that table, return the profile without badges instead of hanging
     let achievements: any[] = [];
     try {
       console.info(`[ProfileSearch:${requestId}] querying achievements`, { targetId });
@@ -483,7 +501,7 @@ router.get('/:friendCode', async (req: AuthenticatedRequest, res: Response) => {
         console.info(`[ProfileSearch:${requestId}] friendship complete`, { friendshipStatus, elapsedMs: Date.now() - startedAt });
       } catch (friendshipError) {
         // Important for partially migrated Railway databases: friendship metadata
-        // must not prevent an otherwise valid public profile from loading.
+        // must not prevent an otherwise valid public profile from loading
         console.error(`[ProfileSearch:${requestId}] friendship query failed; defaulting to none`, friendshipError);
         friendshipStatus = 'none';
       }

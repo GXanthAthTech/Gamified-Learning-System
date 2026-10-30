@@ -24,6 +24,7 @@ export class DailyLeaderboardsComponent implements OnInit {
     });
   }
 
+  // Export daily friend leaderboard data as CSV
   exportCsv(): void {
     if (this.exporting()) return;
     this.exporting.set(true);
@@ -46,6 +47,7 @@ export class DailyLeaderboardsComponent implements OnInit {
     return minutes > 0 ? `${minutes}:${remainder.toString().padStart(2, '0')}` : `0:${remainder.toString().padStart(2, '0')}`;
   }
 
+  // Trigger browser download for generated CSV file
   private downloadBlob(blob: Blob, filename: string): void {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');

@@ -11,12 +11,14 @@ const BROADCAST_BODY_LIMIT = 4000;
 
 type AccountType = 'student' | 'teacher';
 
+// Load account role for permission checks
 async function getAccountType(userId: number): Promise<AccountType | null> {
   const result = await pool.query('SELECT account_type FROM users WHERE id = $1', [userId]);
   const value = result.rows[0]?.account_type;
   return value === 'student' || value === 'teacher' ? value : null;
 }
 
+// Validate selected messaging contact and access permissions
 async function getContact(currentUserId: number, contactId: number) {
   const currentType = await getAccountType(currentUserId);
   if (!currentType) return null;
@@ -37,6 +39,7 @@ async function getContact(currentUserId: number, contactId: number) {
   };
 }
 
+// Convert stored message record into API response
 function mapMessage(row: any, currentUserId: number) {
   return {
     id: Number(row.id),
@@ -49,6 +52,7 @@ function mapMessage(row: any, currentUserId: number) {
   };
 }
 
+// List users eligible for direct messaging
 router.get('/contacts', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -106,6 +110,7 @@ router.get('/contacts', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Load conversation history with selected contact
 router.get('/conversations/:contactId', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -148,6 +153,7 @@ router.get('/conversations/:contactId', async (req: AuthenticatedRequest, res: R
   }
 });
 
+// Validate and send direct message
 router.post('/conversations/:contactId', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -184,6 +190,7 @@ router.post('/conversations/:contactId', async (req: AuthenticatedRequest, res: 
   }
 });
 
+// List notifications for current user
 router.get('/notifications', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -225,6 +232,7 @@ router.get('/notifications', async (req: AuthenticatedRequest, res: Response) =>
   }
 });
 
+// Mark all user notifications as read
 router.put('/notifications/read-all', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -244,6 +252,7 @@ router.put('/notifications/read-all', async (req: AuthenticatedRequest, res: Res
   }
 });
 
+// Mark selected notification as read
 router.put('/notifications/:notificationId/read', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const notificationId = Number(req.params.notificationId);
@@ -267,6 +276,7 @@ router.put('/notifications/:notificationId/read', async (req: AuthenticatedReque
   }
 });
 
+// List announcements previously sent by teacher
 router.get('/broadcasts', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;
@@ -306,6 +316,7 @@ router.get('/broadcasts', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Send teacher announcement to eligible students
 router.post('/broadcasts', async (req: AuthenticatedRequest, res: Response) => {
   const client = await pool.connect();
   try {
@@ -360,6 +371,7 @@ router.post('/broadcasts', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Count unread messages and notifications
 router.get('/unread-count', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.id;

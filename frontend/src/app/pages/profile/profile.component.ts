@@ -231,6 +231,7 @@ export class ProfileComponent implements OnInit {
 
   leaveClass(classId: number): void { this.classes = this.classes.filter((item) => item.id !== classId); }
 
+  // Confirm permanent deletion before requesting account removal
   deleteAccount(): void {
     if (!window.confirm('Are you sure you want to delete your account? This cannot be undone.')) return;
     this.isDeletingAccount = true;
@@ -241,6 +242,7 @@ export class ProfileComponent implements OnInit {
     });
   }
 
+  // Save selected account preference changes
   private saveSettings(patch: Partial<UserSettings>): void {
     this.settingsSaving.set(true);
     this.settingsMessage.set('');
@@ -298,6 +300,7 @@ export class ProfileComponent implements OnInit {
     });
   }
 
+  // Load incoming and outgoing friend requests
   private loadFriendRequests(): void {
     this.isLoadingRequests = true;
     this.friendsMessage = '';

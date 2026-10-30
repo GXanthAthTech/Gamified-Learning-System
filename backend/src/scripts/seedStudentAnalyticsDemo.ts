@@ -67,6 +67,7 @@ const lessonPlans: DemoLessonPlan[] = [
   }
 ];
 
+// Generate historical timestamps for demo activity
 function timestampDaysAgo(daysAgo: number, hoursAgo = 10): Date {
   const date = new Date();
   date.setUTCSeconds(0, 0);
@@ -74,6 +75,7 @@ function timestampDaysAgo(daysAgo: number, hoursAgo = 10): Date {
   return date;
 }
 
+// Calculate grade for generated lesson results
 function gradeFor(percentage: number): string {
   if (percentage >= 90) return 'A';
   if (percentage >= 80) return 'B';
@@ -83,6 +85,7 @@ function gradeFor(percentage: number): string {
   return 'Fail';
 }
 
+// Clear previously generated analytics demo records
 async function removeExistingDemo(client: any, userId: number): Promise<number> {
   const xpResult = await client.query(
     `SELECT COALESCE(SUM(la.experience_awarded), 0)::float AS demo_xp
@@ -108,6 +111,7 @@ async function removeExistingDemo(client: any, userId: number): Promise<number> 
   return demoXp;
 }
 
+// Populate demo student activity for analytics testing
 async function seed(): Promise<void> {
   const client = await pool.connect();
   try {
@@ -212,8 +216,8 @@ async function seed(): Promise<void> {
       }
     }
 
-    // Two completed historical competition registrations with deliberately incomplete quiz series.
-    // This gives the analytics page participation/submission data without creating synthetic competition wins.
+    // Two completed historical competition registrations with deliberately incomplete quiz series
+    // This gives the analytics page participation/submission data without creating synthetic competition wins
     const competitionPlans = [
       { suffix: 'September Skills Sprint', fromDaysAgo: 26, untilDaysAgo: 20, joinedDaysAgo: 25, completedDaysAgo: 20, attemptDaysAgo: [24] },
       { suffix: 'Mixed Maths Cup', fromDaysAgo: 12, untilDaysAgo: 5, joinedDaysAgo: 11, completedDaysAgo: 5, attemptDaysAgo: [10, 8] }
@@ -319,6 +323,7 @@ async function seed(): Promise<void> {
   }
 }
 
+// Remove analytics demo data
 async function clear(): Promise<void> {
   const client = await pool.connect();
   try {
@@ -340,6 +345,7 @@ async function clear(): Promise<void> {
   }
 }
 
+// Run script using command-line parameters
 async function main(): Promise<void> {
   try {
     if (process.argv.includes('--clear')) await clear();

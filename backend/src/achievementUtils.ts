@@ -2,6 +2,7 @@ export type Queryable = {
   query: (text: string, params?: any[]) => Promise<any>;
 };
 
+// Calculate level from total experience using progression curve
 function levelFromExperience(experiencePoints: number): number {
   return Math.floor((Math.sqrt(8 * experiencePoints + 1) - 1) / 2);
 }
@@ -46,10 +47,12 @@ const COMPETITION_WIN_MILESTONES: Array<[number, string]> = [
   [25, 'COMP_WIN_25']
 ];
 
+// Find achievement milestones reached by current value
 function codesReached(value: number, milestones: Array<[number, string]>): string[] {
   return milestones.filter(([threshold]) => value >= threshold).map(([, code]) => code);
 }
 
+// Count completed competitions where student placed first
 async function countCompetitionWins(db: Queryable, userId: number): Promise<number> {
   const result = await db.query(
     `WITH totals AS (
@@ -97,6 +100,7 @@ async function countCompetitionWins(db: Queryable, userId: number): Promise<numb
   return Number(result.rows[0]?.wins || 0);
 }
 
+// Award newly earned milestones without duplicating existing badges
 export async function syncAutomaticAchievements(db: Queryable, userId: number): Promise<number> {
   const [userResult, activeDaysResult, friendsResult] = await Promise.all([
     db.query(

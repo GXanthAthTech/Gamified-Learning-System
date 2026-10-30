@@ -76,6 +76,7 @@ export class MessageService {
     }>(`${this.baseUrl}/broadcasts`, { title, body }, { headers: this.authHeaders() });
   }
 
+  // Refresh unread message count shown in main navigation
   refreshUnreadCount(): void {
     const token = localStorage.getItem('authToken') || localStorage.getItem('token');
     if (!token) {
@@ -89,12 +90,14 @@ export class MessageService {
     });
   }
 
+  // Start periodic unread-count checks without duplicating interval
   startUnreadPolling(): void {
     if (this.pollHandle !== null) return;
     this.refreshUnreadCount();
     this.pollHandle = window.setInterval(() => this.refreshUnreadCount(), 30000);
   }
 
+  // Stop periodic checks and clear active interval
   stopUnreadPolling(): void {
     if (this.pollHandle !== null) {
       window.clearInterval(this.pollHandle);

@@ -14,12 +14,14 @@ router.use(authenticate);
 
 const multiplierTypes: PowerUpType[] = ['xp_125', 'xp_150', 'xp_200'];
 
+// Calculate day gap used for streak updates
 function dayDifference(earlier: string, later: string): number {
   const [ey, em, ed] = earlier.split('-').map(Number);
   const [ly, lm, ld] = later.split('-').map(Number);
   return Math.round((Date.UTC(ly, lm - 1, ld) - Date.UTC(ey, em - 1, ed)) / 86400000);
 }
 
+// Recalculate streak after retroactive attempt changes
 async function recomputeStreak(client: PoolClient, userId: number): Promise<void> {
   const daysResult = await client.query(
     `SELECT DISTINCT completed_at::date::text AS day
@@ -67,6 +69,7 @@ async function recomputeStreak(client: PoolClient, userId: number): Promise<void
   );
 }
 
+// Prepare available and active power-up counts
 async function buildInventory(userId: number) {
   await ensurePowerupRows(pool, userId);
   const [accountType, inventoryResult, stateResult, retryResult] = await Promise.all([
@@ -133,6 +136,7 @@ async function buildInventory(userId: number) {
   };
 }
 
+// Return power-up inventory and active effects
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     return res.json(await buildInventory(req.user!.id));
@@ -142,6 +146,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Activate shield for next eligible quiz outcome
 router.post('/shield/activate', async (req: AuthenticatedRequest, res: Response) => {
   const client = await pool.connect();
   try {
@@ -181,6 +186,7 @@ router.post('/shield/activate', async (req: AuthenticatedRequest, res: Response)
   }
 });
 
+// Activate experience multiplier for next qualifying attempt
 router.post('/multiplier/activate', async (req: AuthenticatedRequest, res: Response) => {
   const type = String(req.body?.type || '') as PowerUpType;
   if (!multiplierTypes.includes(type)) return res.status(400).json({ message: 'Choose a valid XP multiplier.' });
@@ -233,6 +239,7 @@ router.post('/multiplier/activate', async (req: AuthenticatedRequest, res: Respo
   }
 });
 
+// Apply retry power-up to eligible lesson attempt
 router.post('/retry', async (req: AuthenticatedRequest, res: Response) => {
   const attemptId = Number(req.body?.attemptId);
   if (!Number.isInteger(attemptId)) return res.status(400).json({ message: 'Choose a valid lesson attempt to retry.' });
@@ -291,7 +298,7 @@ router.post('/retry', async (req: AuthenticatedRequest, res: Response) => {
     }
 
     // If this was the attempt that originally earned the lesson's one-time XP,
-    // remove that award too so the discarded result truly stops counting.
+    // remove that award too so the discarded result truly stops counting
     if (Number(attempt.percentage) >= 40) {
       const firstPassResult = await client.query(
         `SELECT id

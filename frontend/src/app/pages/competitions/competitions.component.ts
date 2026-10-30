@@ -102,6 +102,7 @@ export class CompetitionsComponent {
     this.selectedQuizIds.set(new Set());
   }
 
+  // Validate competition details and selected quizzes before creation
   createCompetition(): void {
     if (this.actionBusy()) return;
     this.clearMessages();
@@ -148,6 +149,7 @@ export class CompetitionsComponent {
     });
   }
 
+  // Register current student for selected competition
   joinCompetition(): void {
     const competition = this.detail();
     if (!competition || this.actionBusy()) return;
@@ -166,6 +168,7 @@ export class CompetitionsComponent {
     });
   }
 
+  // Start competition and load its active quiz
   startCompetition(): void {
     const competition = this.detail();
     if (!competition || this.actionBusy()) return;
@@ -184,6 +187,7 @@ export class CompetitionsComponent {
     });
   }
 
+  // Explain why competition registration is unavailable
   joinDisabledReason(competition: CompetitionDetail): string {
     if (competition.registered) return 'Registered';
     if (!competition.levelEligible) return `Requires level ${competition.requiredLevel}`;
@@ -208,6 +212,7 @@ export class CompetitionsComponent {
     return this.winnerBadges().find((badge) => badge.id === selectedId) || null;
   }
 
+  // Load competitions and separate entries by status
   private loadList(): void {
     this.loading.set(true);
     this.competitionService.listCompetitions().subscribe({
@@ -227,6 +232,7 @@ export class CompetitionsComponent {
     });
   }
 
+  // Fetch full details for selected competition
   private loadDetail(id: number, showLoading = true): void {
     if (showLoading) this.loading.set(true);
     this.competitionService.getCompetition(id).subscribe({
@@ -259,6 +265,7 @@ export class CompetitionsComponent {
     });
   }
 
+  // Load rankings for selected competition
   private loadLeaderboard(id: number): void {
     this.leaderboardLoading.set(true);
     this.leaderboardMessage.set('');
@@ -286,6 +293,7 @@ export class CompetitionsComponent {
     this.successMessage.set('');
   }
 
+  // Convert date into value compatible with datetime-local input
   private toLocalInput(date: Date): string {
     const offset = date.getTimezoneOffset() * 60_000;
     return new Date(date.getTime() - offset).toISOString().slice(0, 16);

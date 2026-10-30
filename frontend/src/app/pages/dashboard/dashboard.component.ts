@@ -60,6 +60,7 @@ export class DashboardComponent {
     this.fileInput()?.nativeElement.click();
   }
 
+  // Validate selected JSON lesson file before upload
   handleLessonFile(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -110,6 +111,7 @@ export class DashboardComponent {
     return Math.min(100, Math.round((quest.progress / Math.max(1, quest.target)) * 100));
   }
 
+  // Claim reward for completed daily quest
   claimQuest(quest: QuestItem): void {
     if (!quest.completed || quest.claimed || this.claimingQuest()) return;
 
@@ -133,6 +135,7 @@ export class DashboardComponent {
     });
   }
 
+  // Load latest daily quests and progress
   private loadDailyQuests(showLoader = true): void {
     if (showLoader) this.loadingQuests.set(true);
     this.questService.getBoard().subscribe({
@@ -147,6 +150,7 @@ export class DashboardComponent {
     });
   }
 
+  // Fetch user dashboard summary and available lessons
   private loadDashboard(): void {
     this.lessonService.listLessons().subscribe({
       next: ({ lessons }) => {

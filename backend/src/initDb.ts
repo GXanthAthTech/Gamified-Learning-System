@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { pool } from './db';
 import { syncAutomaticAchievements } from './achievementUtils';
 
+// Check whether user column already exists for schema migration
 async function columnExists(columnName: string): Promise<boolean> {
   const result = await pool.query(
     `
@@ -16,7 +17,9 @@ async function columnExists(columnName: string): Promise<boolean> {
   return result.rows.length > 0;
 }
 
+// Create required tables and apply schema changes to existing databases
 export async function initDb(): Promise<void> {
+  // Create core user records and learning data tables
   await pool.query(`
     CREATE TABLE IF NOT EXISTS users (
       id SERIAL PRIMARY KEY,
@@ -35,6 +38,7 @@ export async function initDb(): Promise<void> {
     );
   `);
 
+  // Create relational lesson, question, response and assignment tables
   await pool.query(`
     CREATE TABLE IF NOT EXISTS lessons (
       id SERIAL PRIMARY KEY,
@@ -166,12 +170,14 @@ export async function initDb(): Promise<void> {
 
   `);
 
+  // Initialize preferences for accounts created before settings support
   await pool.query(`
     INSERT INTO user_preferences (user_id)
     SELECT id FROM users
     ON CONFLICT (user_id) DO NOTHING;
   `);
 
+  // Define quest templates and per-user reward claim records
   await pool.query(`
     CREATE TABLE IF NOT EXISTS quest_templates (
       id SERIAL PRIMARY KEY,
@@ -235,6 +241,7 @@ export async function initDb(): Promise<void> {
     );
   `);
 
+  // Create default item inventories for existing accounts
   await pool.query(`
     INSERT INTO user_powerup_inventory (user_id)
     SELECT id FROM users
@@ -315,6 +322,7 @@ export async function initDb(): Promise<void> {
       active = TRUE;
   `);
 
+  // Add account fields introduced after initial schema
   await pool.query(`
     ALTER TABLE users
     ADD COLUMN IF NOT EXISTS accepted_eula BOOLEAN NOT NULL DEFAULT FALSE;
@@ -328,6 +336,7 @@ export async function initDb(): Promise<void> {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS last_lesson_date DATE;
   `);
 
+  // Assign stable public friend codes to accounts
   await pool.query(`
     CREATE SEQUENCE IF NOT EXISTS friend_code_sequence
       START WITH 10000000 MINVALUE 10000000 MAXVALUE 19999999;
@@ -363,6 +372,7 @@ export async function initDb(): Promise<void> {
       ADD CONSTRAINT users_account_type_check CHECK (account_type IN ('student', 'teacher'));
   `);
 
+  // Seed milestone badges and competition achievements
   await pool.query(`
     INSERT INTO achievements (code, name, description, badge_key, category, competition_selectable)
     VALUES
@@ -412,6 +422,7 @@ export async function initDb(): Promise<void> {
       competition_selectable = EXCLUDED.competition_selectable;
   `);
 
+  // Add attempt timing, disregard and reward history columns
   await pool.query(`
     ALTER TABLE lesson_attempts ADD COLUMN IF NOT EXISTS duration_seconds INTEGER;
     ALTER TABLE lesson_attempts ADD COLUMN IF NOT EXISTS is_disregarded BOOLEAN NOT NULL DEFAULT FALSE;
@@ -458,6 +469,7 @@ export async function initDb(): Promise<void> {
     ADD COLUMN IF NOT EXISTS time_limit_minutes INTEGER;
   `);
 
+  // Normalize existing lesson statuses before updating constraint
   await pool.query(`
     ALTER TABLE lessons DROP CONSTRAINT IF EXISTS lessons_status_check;
     UPDATE lessons SET status = 'active' WHERE status IN ('draft', 'published');
@@ -466,6 +478,7 @@ export async function initDb(): Promise<void> {
       ADD CONSTRAINT lessons_status_check CHECK (status IN ('active', 'archived'));
   `);
 
+  // Restrict lesson types to supported variants
   await pool.query(`
     ALTER TABLE lessons DROP CONSTRAINT IF EXISTS lessons_lesson_type_check;
     UPDATE lessons SET lesson_type = 'quiz' WHERE lesson_type IS NULL OR lesson_type NOT IN ('quiz', 'guided');
@@ -475,12 +488,14 @@ export async function initDb(): Promise<void> {
       ADD CONSTRAINT lessons_lesson_type_check CHECK (lesson_type IN ('quiz', 'guided'));
   `);
 
+  // Enforce valid time limits for timed lessons
   await pool.query(`
     ALTER TABLE lessons DROP CONSTRAINT IF EXISTS lessons_time_limit_minutes_check;
     ALTER TABLE lessons
       ADD CONSTRAINT lessons_time_limit_minutes_check CHECK (time_limit_minutes IS NULL OR time_limit_minutes > 0);
   `);
 
+  // Extend assignment records for existing databases
   await pool.query(`
     ALTER TABLE student_lesson_assignments
       ADD COLUMN IF NOT EXISTS assigned_at TIMESTAMP;
@@ -539,6 +554,7 @@ export async function initDb(): Promise<void> {
       ON user_difficulty_enrollments(user_id);
   `);
 
+  // Seed difficulty tracks and their display order
   await pool.query(`
     INSERT INTO difficulty_tracks (code, name, description, sort_order)
     VALUES
@@ -633,6 +649,7 @@ export async function initDb(): Promise<void> {
   `);
 
 
+  // Create competition scheduling, entry, session and attempt records
   await pool.query(`
     CREATE TABLE IF NOT EXISTS competitions (
       id SERIAL PRIMARY KEY,
@@ -715,6 +732,7 @@ export async function initDb(): Promise<void> {
   `);
 
 
+  // Create direct messages and broadcast notification records
   await pool.query(`
     CREATE TABLE IF NOT EXISTS direct_messages (
       id SERIAL PRIMARY KEY,
@@ -786,8 +804,7 @@ export async function initDb(): Promise<void> {
     await pool.query(`ALTER TABLE users ALTER COLUMN password_hash SET NOT NULL;`);
   }
 
-  // Backfill milestone achievements for existing accounts after all supporting tables exist.
-  // Individual activity routes also keep these badges up to date after deployment.
+  // Backfill achievements for existing users after supporting tables are initialized
   try {
     const users = await pool.query(`SELECT id FROM users`);
     for (const user of users.rows) {

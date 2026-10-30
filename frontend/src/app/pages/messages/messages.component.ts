@@ -111,6 +111,7 @@ export class MessagesComponent {
     });
   }
 
+  // Send notification to all students from teacher account
   sendBroadcast(): void {
     const title = this.broadcastTitle().trim();
     const body = this.broadcastBody().trim();

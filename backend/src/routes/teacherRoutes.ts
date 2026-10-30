@@ -5,10 +5,12 @@ import { authenticate, AuthenticatedRequest } from '../middleware/authenticate';
 const router = Router();
 router.use(authenticate);
 
+// Calculate level for teacher-facing statistics
 function levelFromExperience(points: number): number {
   return Math.floor((Math.sqrt(8 * points + 1) - 1) / 2);
 }
 
+// Reject requests from accounts without teacher permissions
 async function requireTeacher(req: AuthenticatedRequest, res: Response): Promise<boolean> {
   const result = await pool.query('SELECT account_type FROM users WHERE id = $1', [req.user!.id]);
   if (result.rows[0]?.account_type !== 'teacher') {
@@ -46,6 +48,7 @@ type AnalyticsBucket = {
   _scoreCount: number;
 };
 
+// Choose duration and number of chart buckets
 function resolveAnalyticsRange(value: unknown): { key: AnalyticsRangeKey; bucketCount: number; durationMs: number } {
   const key = String(value || 'week').toLowerCase() as AnalyticsRangeKey;
   if (key === 'day') return { key, bucketCount: 8, durationMs: 24 * 60 * 60 * 1000 };
@@ -53,6 +56,7 @@ function resolveAnalyticsRange(value: unknown): { key: AnalyticsRangeKey; bucket
   return { key: 'week', bucketCount: 7, durationMs: 7 * 24 * 60 * 60 * 1000 };
 }
 
+// Format chart date label for selected range
 function formatBucketLabel(date: Date, range: AnalyticsRangeKey): string {
   if (range === 'day') {
     return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' });
@@ -60,6 +64,7 @@ function formatBucketLabel(date: Date, range: AnalyticsRangeKey): string {
   return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' });
 }
 
+// Initialize empty time buckets for student analytics
 function buildAnalyticsBuckets(range: { key: AnalyticsRangeKey; bucketCount: number; durationMs: number }, now: Date): { start: Date; buckets: AnalyticsBucket[] } {
   const start = new Date(now.getTime() - range.durationMs);
   const width = range.durationMs / range.bucketCount;
@@ -93,6 +98,7 @@ function buildAnalyticsBuckets(range: { key: AnalyticsRangeKey; bucketCount: num
   return { start, buckets };
 }
 
+// Match activity timestamp to chart bucket
 function bucketForTimestamp(timestamp: unknown, start: Date, range: { bucketCount: number; durationMs: number }): number | null {
   if (!timestamp) return null;
   const value = new Date(timestamp as string).getTime();
@@ -102,12 +108,14 @@ function bucketForTimestamp(timestamp: unknown, start: Date, range: { bucketCoun
   return Math.min(range.bucketCount - 1, Math.floor(offset / (range.durationMs / range.bucketCount)));
 }
 
+// Escape values for safe CSV export
 function csvCell(value: unknown): string {
   if (value === null || value === undefined) return '""';
   const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
   return `"${text.replace(/"/g, '""')}"`;
 }
 
+// Prepare student record for teacher-facing listings
 function mapStudent(row: any) {
   const totalXp = Number(row.experience_points || 0);
   const currentStreak = !row.last_lesson_date || new Date(row.last_lesson_date) < new Date(new Date().setHours(0, 0, 0, 0) - 86400000)
@@ -126,6 +134,7 @@ function mapStudent(row: any) {
   };
 }
 
+// Search and sort student registry
 router.get('/students', async (req: AuthenticatedRequest, res: Response) => {
   if (!(await requireTeacher(req, res))) return;
   try {
@@ -162,6 +171,7 @@ router.get('/students', async (req: AuthenticatedRequest, res: Response) => {
 type LeaderboardMetric = 'level' | 'points' | 'streak';
 type MappedStudent = ReturnType<typeof mapStudent>;
 
+// Rank students by requested progression metric
 async function loadPrivateLeaderboard(metricValue: unknown): Promise<{ students: MappedStudent[]; metric: LeaderboardMetric }> {
   const requestedMetric = String(metricValue);
   const metric: LeaderboardMetric = requestedMetric === 'points' || requestedMetric === 'streak' ? requestedMetric : 'level';
@@ -183,6 +193,7 @@ async function loadPrivateLeaderboard(metricValue: unknown): Promise<{ students:
   return { students: result.rows.map(mapStudent) as MappedStudent[], metric };
 }
 
+// Rank students using selected progression metric
 router.get('/leaderboard', async (req: AuthenticatedRequest, res: Response) => {
   if (!(await requireTeacher(req, res))) return;
   try {
@@ -193,6 +204,7 @@ router.get('/leaderboard', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Export teacher leaderboard as CSV
 router.get('/leaderboard/export.csv', async (req: AuthenticatedRequest, res: Response) => {
   if (!(await requireTeacher(req, res))) return;
   try {
@@ -232,6 +244,7 @@ router.get('/leaderboard/export.csv', async (req: AuthenticatedRequest, res: Res
 
 
 
+// Summarize student assessments and lesson progress
 router.get('/students/:friendCode/tracking', async (req: AuthenticatedRequest, res: Response) => {
   if (!(await requireTeacher(req, res))) return;
 
@@ -367,6 +380,7 @@ router.get('/students/:friendCode/tracking', async (req: AuthenticatedRequest, r
   }
 });
 
+// List lessons assigned or available to selected student
 router.get('/students/:friendCode/lessons', async (req: AuthenticatedRequest, res: Response) => {
   if (!(await requireTeacher(req, res))) return;
   try {
@@ -387,6 +401,7 @@ router.get('/students/:friendCode/lessons', async (req: AuthenticatedRequest, re
   }
 });
 
+// Assign selected lesson to student
 router.put('/students/:friendCode/lessons/:lessonId', async (req: AuthenticatedRequest, res: Response) => {
   if (!(await requireTeacher(req, res))) return;
   try {
@@ -406,6 +421,7 @@ router.put('/students/:friendCode/lessons/:lessonId', async (req: AuthenticatedR
   }
 });
 
+// Remove student lesson assignment
 router.delete('/students/:friendCode/lessons/:lessonId', async (req: AuthenticatedRequest, res: Response) => {
   if (!(await requireTeacher(req, res))) return;
   try {
@@ -424,6 +440,7 @@ router.delete('/students/:friendCode/lessons/:lessonId', async (req: Authenticat
 });
 
 
+// Aggregate student activity into configurable chart ranges
 router.get('/students/:friendCode/analytics', async (req: AuthenticatedRequest, res: Response) => {
   if (!(await requireTeacher(req, res))) return;
 
@@ -756,6 +773,7 @@ router.get('/students/:friendCode/analytics', async (req: AuthenticatedRequest, 
   }
 });
 
+// Export student analytics and activity data as CSV
 router.get('/students/:friendCode/export.csv', async (req: AuthenticatedRequest, res: Response) => {
   if (!(await requireTeacher(req, res))) return;
 

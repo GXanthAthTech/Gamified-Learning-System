@@ -1,10 +1,12 @@
 import { pool } from '../db';
 import { initDb } from '../initDb';
 
+// Calculate XP needed for target level
 function experienceForLevel(level: number): number {
   return (level * (level + 1)) / 2;
 }
 
+// Run script using command-line parameters
 async function main(): Promise<void> {
   const [identifier, rawLevel] = process.argv.slice(2);
   const level = Number(rawLevel);

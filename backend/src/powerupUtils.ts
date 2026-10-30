@@ -19,6 +19,7 @@ export const POWERUP_CONFIG: Record<PowerUpType, {
 
 const POWERUP_TYPES = Object.keys(POWERUP_CONFIG) as PowerUpType[];
 
+// Ensure account has inventory and active power-up records
 export async function ensurePowerupRows(client: DbClient, userId: number): Promise<void> {
   await client.query(
     `INSERT INTO user_powerup_inventory (user_id)
@@ -34,11 +35,13 @@ export async function ensurePowerupRows(client: DbClient, userId: number): Promi
   );
 }
 
+// Load account role for permission checks
 export async function getAccountType(client: DbClient, userId: number): Promise<'student' | 'teacher'> {
   const result = await client.query('SELECT account_type FROM users WHERE id = $1', [userId]);
   return result.rows[0]?.account_type === 'teacher' ? 'teacher' : 'student';
 }
 
+// Determine power-up reward for completed quest
 export function questPowerupReward(code: string, cadence: QuestRewardCadence): { type: PowerUpType; label: string; quantity: number } | null {
   if (cadence === 'permanent') return null;
   let hash = 0;
@@ -53,6 +56,7 @@ export function questPowerupReward(code: string, cadence: QuestRewardCadence): {
   };
 }
 
+// Add reward to student power-up inventory
 export async function addPowerup(client: DbClient, userId: number, type: PowerUpType, quantity: number): Promise<void> {
   await ensurePowerupRows(client, userId);
   const column = POWERUP_CONFIG[type].inventoryColumn;

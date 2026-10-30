@@ -57,6 +57,7 @@ export class AuthDialogComponent {
     this.showPassword = !this.showPassword;
   }
 
+  // Choose registration or login based on active dialog mode
   submit(): void {
     this.errorMessage = '';
 
@@ -68,6 +69,7 @@ export class AuthDialogComponent {
     this.login();
   }
 
+  // Validate registration fields and EULA before requesting account creation
   private register(): void {
     const displayName = this.form.displayName.trim();
     const email = this.form.email.trim().toLowerCase();
@@ -117,6 +119,7 @@ export class AuthDialogComponent {
       });
   }
 
+  // Validate credentials and submit login request
   private login(): void {
     const email = this.form.email.trim().toLowerCase();
 
@@ -152,6 +155,7 @@ export class AuthDialogComponent {
       });
   }
 
+  // Extract server error message and handle request timeouts
   private getErrorMessage(error: any, fallback: string): string {
     if (error?.name === 'TimeoutError') {
       return 'The backend did not respond. Check that the backend is running on port 3000.';

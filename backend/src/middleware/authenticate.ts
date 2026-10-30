@@ -9,6 +9,7 @@ export interface AuthenticatedRequest extends Request {
   };
 }
 
+// Verify bearer token and attach authenticated user to request
 export function authenticate(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined;

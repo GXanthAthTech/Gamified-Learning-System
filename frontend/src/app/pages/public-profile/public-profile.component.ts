@@ -108,6 +108,7 @@ export class PublicProfileComponent implements OnInit {
     });
   }
 
+  // Upload multiple lesson files and track individual results
   async handleBatchLessonFiles(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files || []);
@@ -158,6 +159,7 @@ export class PublicProfileComponent implements OnInit {
     this.cdr.markForCheck();
   }
 
+  // Assign or remove selected lesson for current student
   toggleLessonAssignment(lesson: AssignableLesson): void {
     if (!this.profile || this.updatingLessonId !== null) return;
     this.updatingLessonId = lesson.id;
@@ -183,12 +185,14 @@ export class PublicProfileComponent implements OnInit {
     });
   }
 
+  // Update analytics period and reload student statistics
   setAnalyticsRange(range: StudentAnalyticsRange): void {
     if (this.analyticsRange === range && this.analytics) return;
     this.analyticsRange = range;
     this.loadAnalytics();
   }
 
+  // Load teacher-only student performance statistics
   loadAnalytics(): void {
     if (!this.profile || !this.canViewAnalytics || this.analyticsLoading) return;
     this.analyticsLoading = true;
@@ -209,6 +213,7 @@ export class PublicProfileComponent implements OnInit {
     });
   }
 
+  // Export all available student records as CSV
   exportStudentCsv(): void {
     if (!this.profile || !this.canViewAnalytics || this.exporting) return;
     this.exporting = true;
@@ -236,11 +241,13 @@ export class PublicProfileComponent implements OnInit {
     });
   }
 
+  // Find largest metric value for consistent chart scaling
   metricMax(metric: 'xpEarned' | 'quizAttempts' | 'lessonsCompleted' | 'lessonsEnrolled' | 'competitionEntries' | 'competitionQuizzes' | 'studyMinutes'): number {
     const values = this.analytics?.buckets.map((bucket) => Number(bucket[metric] || 0)) || [];
     return Math.max(1, ...values);
   }
 
+  // Convert metric value into relative chart bar height
   barHeight(value: number | null, max: number): number {
     if (value === null || value <= 0) return 0;
     return Math.max(4, Math.min(100, (value / Math.max(max, 1)) * 100));
@@ -251,6 +258,7 @@ export class PublicProfileComponent implements OnInit {
     return Math.max(4, Math.min(100, value));
   }
 
+  // Find peak gamification value for chart scale
   gamificationMax(metric: 'gamificationQuests' | 'gamificationPowerups' | 'gamificationCompetitions' | 'gamificationAchievements' | 'gamificationSocial' | 'gamificationDifficulty' | 'gamificationStreak'): number {
     const values = this.analytics?.buckets.map((bucket) => Number(bucket[metric] || 0)) || [];
     return Math.max(1, ...values);
@@ -273,6 +281,7 @@ export class PublicProfileComponent implements OnInit {
     return remainder ? `${hours}h ${remainder}m` : `${hours}h`;
   }
 
+  // Load student profile using friend code from URL
   private load(): void {
     const friendCode = (this.route.snapshot.paramMap.get('friendCode') || '').trim();
     console.info('[PublicProfile] route friendCode:', friendCode);

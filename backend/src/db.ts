@@ -7,9 +7,7 @@ if (!process.env.DATABASE_URL) {
   throw new Error('DATABASE_URL is required. Check your .env file.');
 }
 
-// Railway can leave requests waiting a long time when the database connection is
-// unavailable. Finite pool/query timeouts make those failures visible instead of
-// presenting as an endless loading screen in the frontend.
+// Limit database connection and query waits so outages fail instead of hanging frontend requests
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   connectionTimeoutMillis: 5000,

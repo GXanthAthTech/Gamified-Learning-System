@@ -32,12 +32,14 @@ type DailyFriendLeaderboardData = {
   fastestClears: DailyFastestClearRow[];
 };
 
+// Escape values for safe CSV export
 function csvCell(value: unknown): string {
   if (value === null || value === undefined) return '""';
   const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
   return `"${text.replace(/"/g, '""')}"`;
 }
 
+// Rank daily progress among current user and friends
 async function loadDailyFriendLeaderboards(userId: number): Promise<DailyFriendLeaderboardData> {
   const pointsResult = await pool.query(
     `WITH friend_ids AS (
@@ -113,6 +115,7 @@ async function loadDailyFriendLeaderboards(userId: number): Promise<DailyFriendL
   };
 }
 
+// Return daily activity rankings for friends
 router.get('/daily-friends', async (req: AuthenticatedRequest, res: Response) => {
   try {
     return res.json(await loadDailyFriendLeaderboards(req.user!.id));
@@ -122,6 +125,7 @@ router.get('/daily-friends', async (req: AuthenticatedRequest, res: Response) =>
   }
 });
 
+// Export daily friend rankings as CSV
 router.get('/daily-friends/export.csv', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const data = await loadDailyFriendLeaderboards(req.user!.id);

@@ -15,6 +15,7 @@ interface AuthenticatedRequest extends Request {
   };
 }
 
+// Verify bearer token and attach authenticated user to request
 function authenticate(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined;
@@ -32,6 +33,7 @@ function authenticate(req: AuthenticatedRequest, res: Response, next: NextFuncti
 }
 
 
+// Return account fields safe to expose to frontend
 function toPublicUser(row: { id: number; display_name: string; email: string; account_type?: string }) {
   return {
     id: row.id,
@@ -41,6 +43,7 @@ function toPublicUser(row: { id: number; display_name: string; email: string; ac
   };
 }
 
+// Validate registration and create student account with hashed password
 router.post('/register', async (req, res) => {
   try {
     const { displayName, email, password, acceptedEula } = req.body as {
@@ -98,6 +101,7 @@ router.post('/register', async (req, res) => {
   }
 });
 
+// Verify credentials and issue authentication token
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body as { email?: string; password?: string };
@@ -138,6 +142,7 @@ router.post('/login', async (req, res) => {
 });
 
 
+// Delete authenticated account and dependent records
 router.delete('/account', authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!req.user?.id) {

@@ -3,6 +3,7 @@ import { initDb } from '../initDb';
 
 type AccountType = 'student' | 'teacher';
 
+// Run script using command-line parameters
 async function main(): Promise<void> {
   const [identifier, rawAccountType] = process.argv.slice(2);
   const accountType = rawAccountType?.toLowerCase() as AccountType | undefined;

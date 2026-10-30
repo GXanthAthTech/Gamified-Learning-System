@@ -138,6 +138,7 @@ export class MyLessonsComponent {
     });
   }
 
+  // Remove lesson after confirmation
   deleteLesson(lesson: LessonSummary): void {
     const confirmed = window.confirm(
       `Delete "${lesson.title}"? Its questions and saved attempts will also be removed.`

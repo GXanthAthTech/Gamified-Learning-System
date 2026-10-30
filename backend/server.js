@@ -16,6 +16,7 @@ const pool = new Pool({
   database: process.env.DB_NAME || 'gamified_learning'
 });
 
+// Validate account details before inserting user record
 app.post('/auth/register', async (req, res) => {
   const { displayName, email, password } = req.body;
 
@@ -38,6 +39,7 @@ app.post('/auth/register', async (req, res) => {
   }
 });
 
+// Check stored credentials and return matching account
 app.post('/auth/login', async (req, res) => {
   const { email, password } = req.body;
 
@@ -62,6 +64,7 @@ app.post('/auth/login', async (req, res) => {
   }
 });
 
+// Verify database connectivity for health checks
 app.get('/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');

@@ -39,16 +39,18 @@ export class AuthService {
   readonly currentUser = computed(() => this.currentUserSignal());
 
   constructor() {
-    // Authentication is intentionally page-session scoped for user testing.
-    // pagehide fires when the document is actually left/closed (and on reload),
-    // but not during Angular's normal client-side route changes.
+    // Authentication is intentionally page-session scoped for user testing
+    // pagehide fires when  document is actually left/closed (and on reload),
+    // but not during Angular's normal client-side route changes
     window.addEventListener('pagehide', this.handlePageExit);
   }
 
+  // Create student account and return authentication response
   register(payload: RegisterPayload): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${this.baseUrl}/register`, payload);
   }
 
+  // Authenticate user and store returned session
   login(payload: LoginPayload): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${this.baseUrl}/login`, payload).pipe(
       tap((response) => {
@@ -83,26 +85,29 @@ export class AuthService {
     return this.currentUserSignal();
   }
 
+  // Clear stored credentials and current session
   logout(): void {
     this.clearStoredSession();
   }
 
+  // Remove session values from storage and local state
   private clearStoredSession(): void {
     localStorage.removeItem('authToken');
     localStorage.removeItem('authUser');
 
-    // Remove keys used by earlier project versions as well, so old sessions do not interfere.
+    // Remove keys used by earlier project versions as well, so old sessions do not interfere
     localStorage.removeItem('token');
     localStorage.removeItem('user');
 
     this.currentUserSignal.set(null);
   }
 
+  // Save token and user information for future requests
   private storeSession(token: string, user: AuthUser): void {
     localStorage.setItem('authToken', token);
     localStorage.setItem('authUser', JSON.stringify(user));
 
-    // Keep the older key names in sync while the project is still changing.
+    // Keep the older key names in sync while the project is still changing
     localStorage.setItem('token', token);
     localStorage.setItem('user', JSON.stringify(user));
 
@@ -113,6 +118,7 @@ export class AuthService {
     return localStorage.getItem('authToken') || localStorage.getItem('token');
   }
 
+  // Restore user data from saved session when valid
   private readStoredUser(): AuthUser | null {
     const storedUser = localStorage.getItem('authUser') || localStorage.getItem('user');
 

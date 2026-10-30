@@ -38,10 +38,12 @@ type SnapshotQuestion = {
   explanation?: string | null;
 };
 
+// Calculate level from total experience using progression curve
 function levelFromExperience(experiencePoints: number): number {
   return Math.floor((Math.sqrt(8 * experiencePoints + 1) - 1) / 2);
 }
 
+// Convert quiz percentage to letter grade
 function gradeFor(percentage: number): string {
   if (percentage >= 70) return 'A';
   if (percentage >= 60) return 'B';
@@ -50,12 +52,14 @@ function gradeFor(percentage: number): string {
   return 'F';
 }
 
+// Check supplied competition date before scheduling
 function validDate(value?: string | null): Date | null {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+// Determine whether competition is upcoming, active or completed
 function competitionStatus(availableFrom: Date | string, availableUntil: Date | string, now = new Date()): 'scheduled' | 'live' | 'ended' {
   const start = new Date(availableFrom);
   const end = new Date(availableUntil);
@@ -64,6 +68,7 @@ function competitionStatus(availableFrom: Date | string, availableUntil: Date | 
   return 'live';
 }
 
+// Resolve competition deadline used for timed submissions
 function effectiveDeadline(competitionEnd: Date | string, startedAt: Date | string | null, limitMinutes: number | null): Date {
   const end = new Date(competitionEnd);
   if (!startedAt || !limitMinutes) return end;
@@ -71,10 +76,12 @@ function effectiveDeadline(competitionEnd: Date | string, startedAt: Date | stri
   return personal < end ? personal : end;
 }
 
+// Format competition dates consistently in UTC
 function formatUtcDateTime(date: Date): string {
   return `${date.toISOString().replace('T', ' ').replace('.000Z', ' UTC')}`;
 }
 
+// Prepare announcement shown to eligible students
 function competitionNotificationBody(options: {
   title: string;
   availableFrom: Date;
@@ -101,6 +108,7 @@ function competitionNotificationBody(options: {
   return lines.join('\n');
 }
 
+// Load account details needed for competition permissions
 async function getAccount(userId: number) {
   const result = await pool.query(
     `SELECT account_type, display_name, experience_points::float
@@ -117,6 +125,7 @@ async function getAccount(userId: number) {
   };
 }
 
+// Reject requests from accounts without teacher permissions
 async function requireTeacher(req: AuthenticatedRequest, res: Response): Promise<boolean> {
   const account = await getAccount(req.user!.id);
   if (!account || account.accountType !== 'teacher') {
@@ -126,6 +135,7 @@ async function requireTeacher(req: AuthenticatedRequest, res: Response): Promise
   return true;
 }
 
+// Load competition configuration and participation details
 async function loadCompetitionCore(competitionId: number) {
   const result = await pool.query(
     `SELECT c.*, u.display_name AS teacher_name,
@@ -142,6 +152,7 @@ async function loadCompetitionCore(competitionId: number) {
   return result.rows[0] || null;
 }
 
+// Build competition response with current user state
 function mapCompetitionSummary(row: any, currentUserId: number, currentLevel: number, registered: boolean) {
   const now = new Date();
   const status = competitionStatus(row.available_from, row.available_until, now);
@@ -183,6 +194,7 @@ function mapCompetitionSummary(row: any, currentUserId: number, currentLevel: nu
   };
 }
 
+// Calculate competition ranking from submitted quiz results
 async function loadLeaderboardRows(competitionId: number) {
   return pool.query(
     `WITH totals AS (
@@ -222,6 +234,7 @@ async function loadLeaderboardRows(competitionId: number) {
   );
 }
 
+// Grant winner achievements for finished competitions
 async function awardEndedCompetitionAchievements(competitionId: number): Promise<void> {
   const competitionResult = await pool.query(
     `SELECT winner_achievement_id, available_until
@@ -251,6 +264,7 @@ async function awardEndedCompetitionAchievements(competitionId: number): Promise
   await syncAutomaticAchievements(pool, winnerId);
 }
 
+// List competition winner badges for teacher accounts
 router.get('/teacher/winner-badges', async (req: AuthenticatedRequest, res: Response) => {
   if (!(await requireTeacher(req, res))) return;
 
@@ -276,6 +290,7 @@ router.get('/teacher/winner-badges', async (req: AuthenticatedRequest, res: Resp
   }
 });
 
+// List available quizzes for competition creation
 router.get('/teacher/quizzes', async (req: AuthenticatedRequest, res: Response) => {
   if (!(await requireTeacher(req, res))) return;
 
@@ -309,6 +324,7 @@ router.get('/teacher/quizzes', async (req: AuthenticatedRequest, res: Response) 
   }
 });
 
+// List competitions with current availability and participation
 router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const account = await getAccount(req.user!.id);
@@ -351,6 +367,7 @@ router.get('/', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Create competition and notify eligible students
 router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   if (!(await requireTeacher(req, res))) return;
 
@@ -491,8 +508,8 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       );
     }
 
-    // Competition announcements use the existing student broadcast-notification system.
-    // Eligibility is snapshotted at creation time so later level changes do not alter recipients.
+    // Competition announcements use the existing student broadcast-notification system
+    // Eligibility is snapshotted at creation time so later level changes do not alter recipients
     const notificationTitle = `New competition: ${title}`.slice(0, 160);
     const notificationBody = competitionNotificationBody({
       title,
@@ -511,9 +528,9 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
     );
     const notificationId = Number(notificationResult.rows[0].id);
 
-    // The application's level curve is triangular: level L begins at L * (L + 1) / 2 XP.
+    // The application's level curve is triangular: level L begins at L * (L + 1) / 2 XP
     // Converting the optional level requirement to its XP threshold lets PostgreSQL select
-    // only currently eligible students without exposing or duplicating client-side logic.
+    // only currently eligible students without exposing or duplicating client-side logic
     const requiredExperience = requiredLevel == null
       ? null
       : (requiredLevel * (requiredLevel + 1)) / 2;
@@ -546,6 +563,7 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Load competition details and user registration status
 router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
   const competitionId = Number(req.params.id);
   if (!Number.isInteger(competitionId)) return res.status(400).json({ message: 'Invalid competition id.' });
@@ -644,6 +662,7 @@ router.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Register student before competition deadline
 router.post('/:id/join', async (req: AuthenticatedRequest, res: Response) => {
   const competitionId = Number(req.params.id);
   if (!Number.isInteger(competitionId)) return res.status(400).json({ message: 'Invalid competition id.' });
@@ -719,6 +738,7 @@ router.post('/:id/join', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Start competition attempt and record timing
 router.post('/:id/start', async (req: AuthenticatedRequest, res: Response) => {
   const competitionId = Number(req.params.id);
   if (!Number.isInteger(competitionId)) return res.status(400).json({ message: 'Invalid competition id.' });
@@ -756,6 +776,7 @@ router.post('/:id/start', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Load quiz only when competition access rules allow
 router.get('/:id/quizzes/:quizId', async (req: AuthenticatedRequest, res: Response) => {
   const competitionId = Number(req.params.id);
   const quizId = Number(req.params.quizId);
@@ -869,6 +890,7 @@ router.get('/:id/quizzes/:quizId', async (req: AuthenticatedRequest, res: Respon
   }
 });
 
+// Validate timed quiz response and store competition result
 router.post('/:id/quizzes/:quizId/submit', async (req: AuthenticatedRequest, res: Response) => {
   const competitionId = Number(req.params.id);
   const quizId = Number(req.params.quizId);
@@ -1015,6 +1037,7 @@ router.post('/:id/quizzes/:quizId/submit', async (req: AuthenticatedRequest, res
   }
 });
 
+// Rank competition participants by performance
 router.get('/:id/leaderboard', async (req: AuthenticatedRequest, res: Response) => {
   const competitionId = Number(req.params.id);
   if (!Number.isInteger(competitionId)) return res.status(400).json({ message: 'Invalid competition id.' });
